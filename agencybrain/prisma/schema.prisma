@@ -8,8 +8,9 @@ datasource db {
   provider = "postgresql"
 }
 
-// Phase 2 adds the Better Auth models (generated with the Better Auth CLI).
-// Phase 3 adds Client, Source, Answer, UsageMeter. Phase 4 adds Subscription.
+// User/Session/Account/Verification were generated with the Better Auth CLI.
+// The app models below are hand-written; re-running the CLI overwrites this
+// file, so merge by hand (git diff) if the auth config changes.
 
 model User {
   id            String    @id
@@ -22,6 +23,9 @@ model User {
   premiumUntil  DateTime?
   sessions      Session[]
   accounts      Account[]
+  clients       Client[]
+  answers       Answer[]
+  usage         UsageMeter[]
 
   @@unique([email])
   @@map("user")
@@ -73,4 +77,69 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+enum SourceProvider {
+  paste
+  upload
+  gdrive
+}
+
+// One agency client. This is the isolation boundary: every read of a Source or
+// an Answer goes through a Client that belongs to the signed-in user.
+model Client {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  hue       Int      @default(230)
+  createdAt DateTime @default(now())
+  sources   Source[]
+  answers   Answer[]
+
+  @@index([userId])
+}
+
+// One indexed item (a pasted note, an uploaded file, a Drive doc).
+// A GIN full-text index on title + body is added in the migration SQL.
+model Source {
+  id         String         @id @default(cuid())
+  clientId   String
+  client     Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  provider   SourceProvider
+  title      String
+  url        String?
+  body       String
+  externalId String?
+  createdAt  DateTime       @default(now())
+
+  @@unique([clientId, provider, externalId])
+  @@index([clientId])
+}
+
+// The core object: a cited answer about one client. `body` holds the lines
+// (promises, assets, deadlines), each with the sources it came from.
+model Answer {
+  id        String   @id @default(cuid())
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question  String
+  body      Json
+  createdAt DateTime @default(now())
+
+  @@index([clientId, createdAt])
+  @@index([userId, createdAt])
+}
+
+// Per-user monthly counter of AI answers (the metered premium instrument).
+model UsageMeter {
+  id        String @id @default(cuid())
+  userId    String
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  month     String // "2026-12"
+  questions Int    @default(0)
+
+  @@unique([userId, month])
 }

@@ -51,3 +51,35 @@ export function Notice({ tone, children }: { tone: "error" | "info"; children: R
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <section className={`rounded-2xl border border-line bg-panel p-6 ${className}`}>{children}</section>;
 }
+
+const tagTone = {
+  promise: "bg-promise/15 text-promise",
+  asset: "bg-asset/15 text-asset",
+  deadline: "bg-deadline/15 text-deadline",
+  excerpt: "bg-panel-2 text-mute",
+} as const;
+
+export function Tag({ kind, children }: { kind: keyof typeof tagTone; children: ReactNode }) {
+  return (
+    <span className={`num inline-block whitespace-nowrap rounded-md px-2 py-0.5 text-xs ${tagTone[kind]}`}>
+      {children}
+    </span>
+  );
+}
+
+// A meter drawn with divs: value/max as a filled bar.
+export function Meter({ value, max, label }: { value: number; max: number; label: string }) {
+  const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
+  return (
+    <div
+      role="meter"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      className="h-1.5 w-full overflow-hidden rounded-full bg-line"
+    >
+      <div className="h-full rounded-full bg-accent motion-safe:transition-[width]" style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
