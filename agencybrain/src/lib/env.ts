@@ -14,6 +14,10 @@ const schema = z.object({
   BETTER_AUTH_SECRET: z.string({ error: "BETTER_AUTH_SECRET is required (openssl rand -base64 32)" }).min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
   APP_URL: z.string({ error: "APP_URL is required, e.g. http://localhost:3000" }).url("APP_URL must be a full URL, e.g. http://localhost:3000"),
 
+  // Dev only: "host:port/path" of a local WebSocket-to-Postgres proxy, so the
+  // Neon driver can talk to a plain local Postgres. Ignored in production.
+  NEON_LOCAL_PROXY: optional(z.string()),
+
   // Optional: Google OAuth (sign-in and Drive)
   GOOGLE_CLIENT_ID: optional(z.string()),
   GOOGLE_CLIENT_SECRET: optional(z.string()),
