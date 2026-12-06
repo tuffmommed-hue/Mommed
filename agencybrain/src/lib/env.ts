@@ -26,6 +26,8 @@ const schema = z.object({
   STRIPE_SECRET_KEY: optional(z.string()),
   STRIPE_WEBHOOK_SECRET: optional(z.string()),
   STRIPE_PRICE_ID: optional(z.string()),
+  // Shown on /premium (USD per month). Must match the Stripe price; the price itself lives in Stripe.
+  PLAN_PRICE_USD: z.preprocess(blank, z.coerce.number().positive().default(49)),
 
   // Optional: Resend
   RESEND_API_KEY: optional(z.string()),

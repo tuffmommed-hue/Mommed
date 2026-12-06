@@ -11,7 +11,8 @@
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "verify:core": "tsx --tsconfig tsconfig.json scripts/verify-core.ts"
+    "verify:core": "tsx --tsconfig tsconfig.json scripts/verify-core.ts",
+    "verify:billing": "tsx --tsconfig tsconfig.json scripts/verify-billing.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

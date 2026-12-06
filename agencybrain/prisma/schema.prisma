@@ -26,6 +26,7 @@ model User {
   clients       Client[]
   answers       Answer[]
   usage         UsageMeter[]
+  subscription  Subscription?
 
   @@unique([email])
   @@map("user")
@@ -142,4 +143,22 @@ model UsageMeter {
   questions Int    @default(0)
 
   @@unique([userId, month])
+}
+
+// Local mirror of the Stripe subscription. User.premiumUntil (period end plus a
+// grace window) is derived from it and is the only field the app gates on.
+model Subscription {
+  id                   String    @id @default(cuid())
+  userId               String    @unique
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stripeCustomerId     String    @unique
+  stripeSubscriptionId String?   @unique
+  status               String    @default("none")
+  priceId              String?
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean   @default(false)
+  // Newest Stripe event applied; older events are ignored (webhooks arrive out of order).
+  lastEventAt          DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 }
