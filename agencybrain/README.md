@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AgencyBrain
 
-## Getting Started
+Self-serve work AI for digital agencies of 10 to 80 people. It answers "what did we promise this client, and where are the assets?" from one client's own notes and files, with a source on every line.
 
-First, run the development server:
+**Stack:** Next.js (App Router, Server Components, Server Actions), TypeScript strict, Tailwind v4 (CSS tokens in `src/app/globals.css`), Prisma 7 on Neon, Better Auth, Stripe, Resend, Vercel AI SDK through the AI Gateway.
 
+## What works today
+Client workspaces, pasted notes and uploaded text files, Google Drive folder sync, full-text search (free), cited AI answers (free allowance per month, unlimited on premium), Stripe checkout + webhook + billing portal.
+
+**Not built:** Slack, Notion, Figma and Gmail connectors; PDF indexing; shared team workspaces; SSO; semantic search.
+
+## Run locally
 ```bash
+npm install                      # also runs `prisma generate`
+cp .env.example .env.local       # fill DATABASE_URL, BETTER_AUTH_SECRET, APP_URL at minimum
+npx prisma migrate deploy        # or `npm run db:migrate` while developing
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+The app refuses to boot if a required variable is missing (`src/lib/env.ts` is the only reader of `process.env`). Optional providers switch features off when unset: Google (sign-in + Drive), Stripe (billing), Resend (email), AI Gateway (AI answers; passages are still shown).
+
+Without Resend in development, password-reset links are printed to the server log.
+
+## Checks
+```bash
+npx tsc --noEmit && npx eslint . --quiet
+npm run verify:core      # tenant isolation, citations, free-limit race (needs DATABASE_URL)
+npm run verify:billing   # subscription mirroring and premiumUntil
+npm run verify:drive     # Drive sync against a mocked Google API
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Deploy to Vercel
+1. Create a Neon database. Set `DATABASE_URL` (pooled string) in Vercel. Apply migrations from your machine or CI: `DATABASE_URL=... npx prisma migrate deploy`.
+2. Set env vars in Vercel: `DATABASE_URL`, `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `APP_URL` (the production origin, set **before** the first build because the sitemap and canonical URLs are generated at build time), `CRON_SECRET` (any long random string; the cron route rejects every request in production without it).
+3. **Stripe:** create a recurring monthly price, set `STRIPE_PRICE_ID` and `STRIPE_SECRET_KEY`. Add a webhook endpoint `https://<your-domain>/api/webhooks/stripe` listening for `checkout.session.completed` and `customer.subscription.created|updated|deleted`; set its signing secret as `STRIPE_WEBHOOK_SECRET`. Enable the Customer Portal in the Stripe dashboard. Keep `PLAN_PRICE_USD` equal to the real price (it is display only).
+4. **Google:** create an OAuth client. Authorised redirect URI: `https://<your-domain>/api/auth/callback/google`. Enable the Google Drive API. Drive scope `drive.readonly` is a restricted scope: in testing mode only listed test users can connect; public use needs Google's verification.
+5. **Resend:** verify a sender domain, set `RESEND_API_KEY` and `EMAIL_FROM`.
+6. **AI:** set `AI_GATEWAY_API_KEY`; `AI_MODEL` is a plain `provider/model` string.
+7. Deploy. `vercel.json` runs `prisma generate && next build` and schedules `/api/cron/drive-sync` daily.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Notes
+- Every write is a Server Action that checks the session and client ownership inside itself. Route handlers exist only for the Better Auth protocol, the Stripe webhook and the cron.
+- Retrieval is Postgres full-text search filtered by client **and** owner in the same SQL query.
+- `User.premiumUntil` (Stripe period end + 3 days) is the single field the app gates on.
