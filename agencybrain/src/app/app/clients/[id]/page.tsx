@@ -4,6 +4,7 @@ import { AnswerView, parseBody } from "@/components/answer-view";
 import { Button, Card } from "@/components/ui";
 import { db } from "@/lib/db";
 import { ownedClient, swatch } from "@/lib/clients";
+import { hasDriveAccess } from "@/lib/drive";
 import { requireUser } from "@/lib/session";
 import {
   addSampleSourceAction,
@@ -11,6 +12,7 @@ import {
   deleteSourceAction,
 } from "../../actions";
 import { AskForm } from "../ask-form";
+import { DriveCard } from "../drive-card";
 import { PasteForm, UploadForm } from "../source-forms";
 
 export const metadata: Metadata = { title: "Client" };
@@ -23,13 +25,14 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const client = await ownedClient(user.id, id);
   if (!client) notFound();
 
-  const [sources, answers] = await Promise.all([
+  const [sources, answers, driveConnected] = await Promise.all([
     db.source.findMany({
       where: { clientId: client.id },
       orderBy: { createdAt: "desc" },
       select: { id: true, title: true, provider: true, createdAt: true, body: true },
     }),
     db.answer.findMany({ where: { clientId: client.id, userId: user.id }, orderBy: { createdAt: "desc" }, take: 10 }),
+    hasDriveAccess(user.id),
   ]);
 
   const step = sources.length === 0 ? 2 : answers.length === 0 ? 3 : 0;
@@ -141,6 +144,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               </div>
             </details>
           </Card>
+
+          <DriveCard client={client} connected={driveConnected} />
 
           <details className="text-sm text-mute">
             <summary className="cursor-pointer">Delete this client</summary>

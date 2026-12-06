@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Instrument_Serif, JetBrains_Mono } from "next/font/google";
+import { env } from "@/lib/env";
 import "./globals.css";
 
 const instrument = Instrument_Serif({
@@ -14,7 +15,8 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AgencyBrain",
+  metadataBase: new URL(env.APP_URL),
+  title: { default: "AgencyBrain: what did we promise this client?", template: "%s | AgencyBrain" },
   description:
     "Self-serve Work AI for digital agencies: what did we promise this client, and where are the assets?",
 };

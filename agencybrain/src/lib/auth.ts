@@ -7,7 +7,15 @@ import { sendEmail } from "@/lib/email";
 
 const google =
   env.has.google && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
-    ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } }
+    ? {
+        google: {
+          clientId: env.GOOGLE_CLIENT_ID,
+          clientSecret: env.GOOGLE_CLIENT_SECRET,
+          // Needed so the Drive connector gets a refresh token and can sync from cron.
+          accessType: "offline" as const,
+          prompt: "select_account consent" as const,
+        },
+      }
     : {};
 
 export const auth = betterAuth({
@@ -27,6 +35,8 @@ export const auth = betterAuth({
       });
     },
   },
+  // Drive refresh tokens grant read access to a user's files: store them encrypted.
+  account: { encryptOAuthTokens: true },
   socialProviders: google,
   user: {
     additionalFields: {

@@ -13,6 +13,7 @@ import { getEntitlement, refundAnswer, reserveAnswer } from "@/lib/entitlement";
 import { pickPassages, searchSources } from "@/lib/retrieval";
 import { aiAnswer, excerptsAnswer, type AnswerBody } from "@/lib/answer";
 import { SAMPLE_BODY, SAMPLE_TITLE } from "@/lib/sample";
+import { DRIVE_SCOPE, DriveError, driveToken, getFolder, parseFolderId, syncClientDrive } from "@/lib/drive";
 
 export async function signOutAction(): Promise<void> {
   await auth.api.signOut({ headers: await headers() });
@@ -162,4 +163,74 @@ export async function askAction(_: AskState, form: FormData): Promise<AskState> 
     }
   }
   return { question, result: { ...excerptsAnswer(passages, note), paywall } };
+}
+
+// ---------- Google Drive ----------
+
+export async function connectDriveAction(form: FormData): Promise<void> {
+  const user = await requireUser();
+  const client = await ownedClient(user.id, String(form.get("clientId") ?? ""));
+  if (!client) redirect("/app");
+  if (!env.has.google) redirect(`/app/clients/${client.id}`);
+  // Asks Google for read-only Drive access on top of the sign-in scopes.
+  const res = await auth.api.linkSocialAccount({
+    body: { provider: "google", scopes: [DRIVE_SCOPE], callbackURL: `/app/clients/${client.id}` },
+    headers: await headers(),
+  });
+  redirect(res.url ?? `/app/clients/${client.id}`);
+}
+
+export async function setDriveFolderAction(_: ActionState, form: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  const client = await ownedClient(user.id, String(form.get("clientId") ?? ""));
+  if (!client) return { error: "Client not found." };
+  const folderId = parseFolderId(String(form.get("folder") ?? ""));
+  if (!folderId) return { error: "Paste the folder's link from Google Drive." };
+
+  // Free plan: one connected folder. Premium: every client.
+  const ent = await getEntitlement(user.id);
+  if (!ent.premium) {
+    const others = await db.client.count({
+      where: { userId: user.id, driveFolderId: { not: null }, NOT: { id: client.id } },
+    });
+    if (others >= 1) return { error: "The free plan connects one client's Drive folder. Premium connects every client." };
+  }
+
+  const token = await driveToken(user.id);
+  if (!token) return { error: "Connect Google Drive first." };
+  try {
+    const folder = await getFolder(token, folderId);
+    await db.client.update({
+      where: { id: client.id },
+      data: { driveFolderId: folder.id, driveFolderName: folder.name, driveError: null },
+    });
+  } catch (e) {
+    return { error: e instanceof DriveError ? e.message : "Could not read that folder." };
+  }
+  const r = await syncClientDrive(client.id, user.id);
+  revalidatePath(`/app/clients/${client.id}`);
+  if (!r.ok) return { error: r.error };
+  return { ok: `Synced: ${r.added} added, ${r.skipped} skipped (unsupported file types).` };
+}
+
+export async function syncDriveAction(form: FormData): Promise<void> {
+  const user = await requireUser();
+  const client = await ownedClient(user.id, String(form.get("clientId") ?? ""));
+  if (!client) redirect("/app");
+  await syncClientDrive(client.id, user.id);
+  revalidatePath(`/app/clients/${client.id}`);
+}
+
+export async function disconnectDriveAction(form: FormData): Promise<void> {
+  const user = await requireUser();
+  const client = await ownedClient(user.id, String(form.get("clientId") ?? ""));
+  if (!client) redirect("/app");
+  await db.$transaction([
+    db.source.deleteMany({ where: { clientId: client.id, provider: "gdrive" } }),
+    db.client.update({
+      where: { id: client.id },
+      data: { driveFolderId: null, driveFolderName: null, driveSyncedAt: null, driveError: null },
+    }),
+  ]);
+  revalidatePath(`/app/clients/${client.id}`);
 }

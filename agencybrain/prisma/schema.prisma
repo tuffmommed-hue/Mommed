@@ -98,6 +98,12 @@ model Client {
   sources   Source[]
   answers   Answer[]
 
+  // Google Drive connector: one folder per client (top level, read-only).
+  driveFolderId   String?
+  driveFolderName String?
+  driveSyncedAt   DateTime?
+  driveError      String?
+
   @@index([userId])
 }
 

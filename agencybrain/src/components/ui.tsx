@@ -61,7 +61,7 @@ const tagTone = {
 
 export function Tag({ kind, children }: { kind: keyof typeof tagTone; children: ReactNode }) {
   return (
-    <span className={`num inline-block whitespace-nowrap rounded-md px-2 py-0.5 text-xs ${tagTone[kind]}`}>
+    <span className={`num inline-block self-start whitespace-nowrap rounded-md px-2 py-0.5 text-xs ${tagTone[kind]}`}>
       {children}
     </span>
   );
