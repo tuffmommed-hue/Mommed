@@ -1,0 +1,11 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Phase 2 adds the Better Auth models (generated with the Better Auth CLI).
+// Phase 3 adds Client, Source, Answer, UsageMeter. Phase 4 adds Subscription.
