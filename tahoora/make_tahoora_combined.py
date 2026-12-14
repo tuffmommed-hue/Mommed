@@ -40,12 +40,17 @@ LOGO = Image.open(os.path.join(HERE, "logo_clean.png")).convert("RGBA")
 
 # ElevenLabs voiceover (voice: Jacob L.), cut by word timings and placed on the matching shots
 VO_FILE = os.path.join(HERE, "voice", "tahoora_vo_jacob.mp3")
-VO_SEGMENTS = [  # (source start, source end, place at) in seconds
-    (0.05, 1.60, 0.30),    # "Planning your next project?"        -> lit-stairs hook
-    (1.70, 6.72, 3.00),    # "Discover modern architecture ..."  -> street, front, living room
-    (6.90, 12.48, 11.90),  # "From contemporary finishes ..."    -> kitchen, lit stairs
-    (12.58, 15.80, END_AT + 0.10),  # "Tahoora. Contact us ..." -> end card
+# each spoken phrase: (source start, source end, place at, caption = exactly what is said)
+PHRASES = [
+    (0.00, 1.34, 0.30, "Planning your next project?"),                              # lit stairs (hook)
+    (1.77, 3.52, 2.90, "Discover modern architecture,"),                            # street
+    (3.67, 4.70, 5.00, "striking lighting,"),                                       # front
+    (4.82, 6.44, 7.35, "and light-filled interiors."),                              # living / pool
+    (6.83, 9.77, 12.15, "From contemporary finishes to architectural lighting..."), # kitchen -> lit stairs
+    (10.09, 12.19, 17.60, "every space has its own character."),                    # bathroom -> shower
+    (12.57, 15.63, END_AT + 0.10, None),  # "Tahoora. Contact us to discuss your project." -> end card text
 ]
+VO_SEGMENTS = [(a, b, at) for a, b, at, _ in PHRASES]
 
 def length(i): return LAST_LEN if i == len(STORY) - 1 else SHOT
 
@@ -53,7 +58,7 @@ def scene(i, lt):
     pid, cap, kind = STORY[i]
     img = T.shot(pid, kind, lt / length(i))
     if i == 0:   # hook is on screen from the very first frame (thumbnail)
-        a = T.clamp((length(i) - lt) / 0.3)
+        a = T.clamp((2.1 - lt) / 0.25)
         T.caption_big = True
         f = T.font(T.FONT_SEMI, 76)
         lines = T.wrap(cap, f, W - 2 * T.SAFE_X)
@@ -62,11 +67,16 @@ def scene(i, lt):
         for k, ln in enumerate(lines):
             T.text_shadow(img, (W / 2, T.CAP_Y + (k - (len(lines) - 1) / 2) * 92), ln, f, a)
         return img
-    if i == len(STORY) - 1:
-        a = T.clamp((lt - 0.25) / 0.35) * T.clamp((END_AT - STARTS[i] - 0.1 - lt) / 0.3)
-    else:
-        a = T.clamp((lt - 0.25) / 0.35) * T.clamp((length(i) - lt) / 0.3)
-    T.caption(img, cap, a)
+    return img
+
+def spoken_caption(img, t):
+    """caption = the phrase being spoken, on screen only while it is said"""
+    for k, (a0, a1, at, txt) in enumerate(PHRASES[1:], 1):
+        if txt is None: continue
+        end = at + (a1 - a0) + 0.45
+        if k + 1 < len(PHRASES): end = min(end, PHRASES[k + 1][2] - 0.1)
+        if at - 0.15 <= t <= end:
+            T.caption(img, txt, T.clamp((t - at + 0.15) / 0.2) * T.clamp((end - t) / 0.2))
     return img
 
 def _logo(width):
@@ -110,7 +120,7 @@ def frame(t):
         img = Image.blend(img, scene(i + 1, lt - length(i)), T.ease((lt - (length(i) - XF / 2)) / XF))
     elif i > 0 and lt < XF / 2:
         img = Image.blend(scene(i - 1, lt + length(i - 1)), img, T.ease((lt + XF / 2) / XF))
-    return end_overlay(img, t)
+    return end_overlay(spoken_caption(img, t), t)
 
 def music(path):
     SR = 44100; n = int(SR * DUR); t = np.arange(n) / SR; y = np.zeros(n)
