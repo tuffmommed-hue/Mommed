@@ -1,318 +1,396 @@
 #!/usr/bin/env python3
-"""15-second vertical Reel (1080x1920, 30fps) for "The Case of the Missing Tree Star".
-Pure code: PIL draws frames, numpy synthesises the bell, ffmpeg encodes.
-Drop real art into reel/assets/ to replace the stand-ins:
-  assets/cover.png    -> real product cover (shown 12-15s)
-  assets/artwork.png  -> promo artwork with elf/reindeer/snowman (shown 3-7s)
+"""15s vertical Reel (1080x1920, 30fps) – "The Case of the Missing Tree Star".
+Real photos: stills from Pexels videos (Pexels licence: free for commercial use, no credit needed).
+They download automatically into assets/photos/ on first run.
+Drop your real cover in assets/cover.png to replace the stand-in cover on the end card.
 Run:  python3 make_reel.py   ->  reel.mp4
 """
 import math, os, random, subprocess, wave
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance
 
 W, H, FPS, DUR = 1080, 1920, 30, 15
 HERE = os.path.dirname(os.path.abspath(__file__))
-ASSETS = os.path.join(HERE, "assets")
-OUT = os.path.join(HERE, "reel.mp4")
-TMPWAV = os.path.join(HERE, "reel_audio.wav")
+ASSETS = os.path.join(HERE, "assets"); PH = os.path.join(ASSETS, "photos")
+OUT = os.path.join(HERE, "reel.mp4"); TMPWAV = os.path.join(HERE, "_audio.wav")
 
-BLACK = os.path.join("/usr/share/fonts/opentype/inter/Inter-Black.otf")
-BOLD = os.path.join("/usr/share/fonts/opentype/inter/Inter-Bold.otf")
-def F(size, black=False): return ImageFont.truetype(BLACK if black else BOLD, size)
+PX = "https://images.pexels.com/videos/"
+PHOTOS = {  # stills from Pexels videos
+    "dinner": "5842391/christmas-party-dinner-friends-new-year-5842391.jpeg", "tree": "6308497/pexels-photo-6308497.jpeg",
+    "shock": "8626657/pexels-photo-8626657.jpeg", "elf": "6518201/pexels-photo-6518201.jpeg",
+    "reindeer": "3195531/animal-footage-herbivore-mammal-3195531.jpeg", "snowman": "10015914/pexels-photo-10015914.jpeg",
+    "phone": "6113039/pexels-photo-6113039.jpeg", "party": "6519701/pexels-photo-6519701.jpeg", "lights": "1722968/pexels-photo-1722968.jpeg",
+}
+def fetch():
+    os.makedirs(PH, exist_ok=True)
+    for name, path in PHOTOS.items():
+        p = os.path.join(PH, f"{name}.jpg")
+        if os.path.exists(p): continue
+        url = PX + path + "?auto=compress&cs=tinysrgb&h=2400"
+        try:
+            subprocess.run(["curl", "-sSfL", "-o", p, url], check=True); Image.open(p).verify()
+        except Exception:
+            if os.path.exists(p): os.remove(p)
+            raise SystemExit(f"Could not download {name} ({url})")
 
-CREAM = (255, 247, 230); GOLD = (255, 205, 60); RED = (214, 40, 57)
-GREEN = (24, 120, 70); DGREEN = (14, 82, 52)
+BLACK = "/usr/share/fonts/opentype/inter/Inter-Black.otf"; BOLD = "/usr/share/fonts/opentype/inter/Inter-Bold.otf"
+_fc = {}
+def F(size, black=True):
+    k = (int(size), black)
+    if k not in _fc: _fc[k] = ImageFont.truetype(BLACK if black else BOLD, int(size))
+    return _fc[k]
+
+GOLD = (255, 208, 50); RED = (230, 36, 52); WHITE = (255, 255, 255); INK = (20, 12, 12)
 
 def clamp(x, a=0.0, b=1.0): return max(a, min(b, x))
 def ease_out(x): x = clamp(x); return 1 - (1 - x) ** 3
-def back_out(x):
-    x = clamp(x); c1 = 1.70158; c3 = c1 + 1
-    return 1 + c3 * (x - 1) ** 3 + c1 * (x - 1) ** 2
+def ease_io(x): x = clamp(x); return 3 * x * x - 2 * x * x * x
+def back_out(x, s=1.9):
+    x = clamp(x); c3 = s + 1
+    return 1 + c3 * (x - 1) ** 3 + s * (x - 1) ** 2
 def prog(t, t0, d): return clamp((t - t0) / d)
 
-def gradient(top, bottom):
-    a = np.linspace(0, 1, H)[:, None, None]
-    arr = (np.array(top)[None, None, :] * (1 - a) + np.array(bottom)[None, None, :] * a)
-    arr = np.repeat(arr, W, axis=1).astype(np.uint8)
-    return Image.fromarray(arr, "RGB")
+# ---------- image helpers ----------
+_img = {}
+def photo(name):
+    if name not in _img: _img[name] = Image.open(os.path.join(PH, f"{name}.jpg")).convert("RGB")
+    return _img[name]
 
-BG = {1: gradient((10, 24, 48), (22, 70, 60)), 2: gradient((70, 14, 28), (150, 30, 40)),
-      3: gradient((12, 22, 60), (40, 60, 120)), 4: gradient((18, 90, 60), (8, 40, 40))}
+def kb(name, cx0, cy0, z0, cx1, cy1, z1, p, out=(W, H), punch=0.0):
+    """Ken Burns: crop of aspect `out` centred (cx,cy) as fraction of image, zoom z (1 = largest fit)."""
+    im = photo(name); iw, ih = im.size; ar = out[0] / out[1]
+    e = ease_io(p); cx = cx0 + (cx1 - cx0) * e; cy = cy0 + (cy1 - cy0) * e; z = (z0 + (z1 - z0) * e) * (1 + punch)
+    ch = min(ih, iw / ar) / z; cw = ch * ar
+    x0 = clamp(cx * iw - cw / 2, 0, iw - cw); y0 = clamp(cy * ih - ch / 2, 0, ih - ch)
+    return im.resize(out, Image.BICUBIC, box=(x0, y0, x0 + cw, y0 + ch))
 
-random.seed(7)
-SNOW = [(random.random() * W, random.random() * H, random.uniform(2, 6), random.uniform(60, 160), random.random() * 6) for _ in range(70)]
-def snow(img, t, alpha=200):
-    d = ImageDraw.Draw(img, "RGBA")
-    for x, y, r, v, ph in SNOW:
-        yy = (y + t * v) % H; xx = x + math.sin(t * 1.2 + ph) * 22
-        d.ellipse([xx - r, yy - r, xx + r, yy + r], fill=(255, 255, 255, alpha))
+def grade(img, warm=1.0, sat=1.15, con=1.08, vignette=0.45):
+    img = ImageEnhance.Color(img).enhance(sat); img = ImageEnhance.Contrast(img).enhance(con)
+    if warm != 1.0:
+        r, g, b = img.split(); r = r.point(lambda v: min(255, int(v * warm))); b = b.point(lambda v: int(v / warm)); img = Image.merge("RGB", (r, g, b))
+    if vignette: img = Image.composite(img, Image.new("RGB", img.size, (0, 0, 0)), VIG(vignette))
+    return img
+_vig = {}
+def VIG(s):
+    if s not in _vig:
+        y, x = np.mgrid[0:H, 0:W]; d = np.sqrt(((x - W / 2) / (W * 0.75)) ** 2 + ((y - H / 2) / (H * 0.7)) ** 2)
+        _vig[s] = Image.fromarray((255 * np.clip(1 - s * d ** 2.2, 0, 1)).astype(np.uint8), "L")
+    return _vig[s]
 
-def text_c(img, xy, s, font, fill=CREAM, stroke=0, stroke_fill=(0, 0, 0), anchor="mm"):
-    ImageDraw.Draw(img).text(xy, s, font=font, fill=fill, anchor=anchor, stroke_width=stroke, stroke_fill=stroke_fill)
+def shade(img, y0, y1, a=170):
+    """dark gradient band for text legibility"""
+    lay = Image.new("L", (1, H), 0); px = lay.load()
+    for y in range(H):
+        if y0 <= y <= y1: px[0, y] = int(a * math.sin(math.pi * (y - y0) / (y1 - y0)) ** 0.6)
+    lay = lay.resize((W, H)); img.paste(Image.new("RGB", (W, H), (0, 0, 0)), (0, 0), lay)
 
-def caption(img, lines, y, scale=1.0, size=64):
-    """lines: list of (text, alpha 0..1). Rounded dark box, bold white text."""
-    lines = [(s, a) for s, a in lines if a > 0.01]
-    if not lines: return
-    f = F(int(size * scale), True); lh = int(size * scale * 1.25)
-    wmax = max(ImageDraw.Draw(img).textlength(s, font=f) for s, _ in lines)
-    bw, bh = int(wmax + 80), int(lh * len(lines) + 50)
+# ---------- text ----------
+def rich_line(img, parts, cx, cy, size, scale=1.0, alpha=1.0, stroke=10, rot=0):
+    """parts: list of (text, color). Big TikTok-style caption with black outline, pops with scale."""
+    if alpha <= 0.01 or scale <= 0.01: return
+    f = F(size)
+    tmp = ImageDraw.Draw(Image.new("L", (1, 1)))
+    widths = [tmp.textlength(s, font=f) for s, _ in parts]; tw = sum(widths); th = size * 1.3
+    pad = stroke * 2 + 20
+    lay = Image.new("RGBA", (int(tw + pad * 2), int(th + pad * 2)), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+    x = pad
+    for (s, col), w in zip(parts, widths):
+        d.text((x, pad + th / 2), s, font=f, fill=col + (255,), anchor="lm", stroke_width=stroke, stroke_fill=(0, 0, 0, 255)); x += w
+    if rot: lay = lay.rotate(rot, expand=True, resample=Image.BICUBIC)
+    if scale != 1.0: lay = lay.resize((max(1, int(lay.width * scale)), max(1, int(lay.height * scale))), Image.BICUBIC)
+    if alpha < 1: lay.putalpha(lay.getchannel("A").point(lambda v: int(v * alpha)))
+    img.paste(lay, (int(cx - lay.width / 2), int(cy - lay.height / 2)), lay)
+
+def pop(t, t0, d=0.28): return back_out(prog(t, t0, d), 2.4) if t >= t0 else 0.0
+
+def stamp(img, text, cx, cy, size, t, t0, color=RED, rot=-12):
+    p = prog(t, t0, 0.22)
+    if p <= 0: return
+    sc = 2.2 - 1.2 * ease_out(p); a = ease_out(p)
+    f = F(size); tmp = ImageDraw.Draw(Image.new("L", (1, 1))); tw = tmp.textlength(text, font=f)
+    w, h = int(tw + 80), int(size * 1.55)
+    lay = Image.new("RGBA", (w + 40, h + 40), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+    d.rounded_rectangle([20, 20, 20 + w, 20 + h], 18, outline=color + (255,), width=12, fill=(255, 255, 255, 150))
+    d.text((20 + w / 2, 20 + h / 2), text, font=f, fill=color + (255,), anchor="mm")
+    lay = lay.rotate(rot, expand=True, resample=Image.BICUBIC)
+    lay = lay.resize((int(lay.width * sc), int(lay.height * sc)), Image.BICUBIC)
+    lay.putalpha(lay.getchannel("A").point(lambda v: int(v * a)))
+    img.paste(lay, (int(cx - lay.width / 2), int(cy - lay.height / 2)), lay)
+
+def bubble(img, text, cx, cy, t, t0, col=WHITE, tc=INK, tail=1):
+    s = pop(t, t0, 0.3)
+    if s <= 0.01: return
+    f = F(54); tw = ImageDraw.Draw(Image.new("L", (1, 1))).textlength(text, font=f)
+    w, h = int(tw + 70), 100
+    lay = Image.new("RGBA", (w + 60, h + 70), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+    d.rounded_rectangle([30, 10, 30 + w, 10 + h], 50, fill=col + (255,), outline=(0, 0, 0, 255), width=6)
+    bx = 30 + w * (0.25 if tail > 0 else 0.75)
+    d.polygon([(bx - 18, 10 + h - 4), (bx + 18, 10 + h - 4), (bx - 10 * tail, 10 + h + 40)], fill=col + (255,), outline=(0, 0, 0, 255))
+    d.line([(bx - 15, 10 + h - 3), (bx + 15, 10 + h - 3)], fill=col + (255,), width=8)
+    d.text((30 + w / 2, 10 + h / 2), text, font=f, fill=tc + (255,), anchor="mm")
+    lay = lay.resize((max(1, int(lay.width * s)), max(1, int(lay.height * s))), Image.BICUBIC)
+    img.paste(lay, (int(cx - lay.width / 2), int(cy - lay.height / 2)), lay)
+
+def star_pts(cx, cy, R, rot=-math.pi / 2):
+    return [(cx + (R if i % 2 == 0 else R * 0.45) * math.cos(rot + i * math.pi / 5), cy + (R if i % 2 == 0 else R * 0.45) * math.sin(rot + i * math.pi / 5)) for i in range(10)]
+
+random.seed(4)
+SNOW = [(random.random() * W, random.random() * H, random.uniform(2, 7), random.uniform(80, 220), random.random() * 6) for _ in range(90)]
+def snow(img, t, a=210):
     lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
-    a_box = max(a for _, a in lines)
-    d.rounded_rectangle([W / 2 - bw / 2, y - bh / 2, W / 2 + bw / 2, y + bh / 2], 36, fill=(0, 0, 0, int(150 * a_box)))
-    top = y - (lh * len(lines)) / 2 + lh / 2
-    for i, (s, a) in enumerate(lines):
-        d.text((W / 2, top + i * lh), s, font=f, fill=(255, 255, 255, int(255 * a)), anchor="mm")
-    img.paste(Image.alpha_composite(img.convert("RGBA"), lay).convert("RGB"))
+    for x, y, r, v, ph in SNOW:
+        yy = (y + t * v) % H; xx = x + math.sin(t * 1.3 + ph) * 25
+        d.ellipse([xx - r, yy - r, xx + r, yy + r], fill=(255, 255, 255, a))
+    img.paste(lay, (0, 0), lay)
 
-def star(d, cx, cy, R, fill=GOLD, rot=-math.pi / 2):
-    pts = []
-    for i in range(10):
-        r = R if i % 2 == 0 else R * 0.45
-        a = rot + i * math.pi / 5
-        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
-    d.polygon(pts, fill=fill)
-
-def tree(img, t, cx=540, base=1020, glow=True):
-    d = ImageDraw.Draw(img, "RGBA")
-    d.rectangle([cx - 36, base - 10, cx + 36, base + 90], fill=(100, 62, 30))
-    tiers = [(base, 500, 260), (base - 190, 410, 230), (base - 360, 320, 210), (base - 510, 230, 190)]
-    for i, (yb, wd, ht) in enumerate(tiers):
-        d.polygon([(cx - wd / 2, yb), (cx + wd / 2, yb), (cx, yb - ht)], fill=GREEN if i % 2 == 0 else DGREEN)
-    rnd = random.Random(3); cols = [(255, 70, 70), (255, 210, 70), (90, 170, 255), (255, 255, 255), (255, 120, 220)]
-    for k in range(26):
-        yy = rnd.uniform(base - 640, base - 30); frac = (yy - (base - 700)) / 700
-        half = max(8, 230 * frac * 1.05); xx = cx + rnd.uniform(-half, half) * 0.8
-        tw = 0.5 + 0.5 * math.sin(t * 5 + k)
-        c = cols[k % len(cols)]; r = 9 + 3 * tw
-        d.ellipse([xx - r * 2.2, yy - r * 2.2, xx + r * 2.2, yy + r * 2.2], fill=c + (int(40 * tw),))
-        d.ellipse([xx - r, yy - r, xx + r, yy + r], fill=c + (255,))
-    return cx, base - 510 - 190  # top of tree
-
-# ---------- characters (stand-ins; real artwork overrides) ----------
-def elf(d, cx, cy, s=1.0):
-    d.polygon([(cx - 70 * s, cy - 50 * s), (cx + 70 * s, cy - 50 * s), (cx + 20 * s, cy - 190 * s)], fill=(30, 150, 80))
-    d.ellipse([cx + 5 * s, cy - 215 * s, cx + 45 * s, cy - 175 * s], fill=(255, 255, 255))
-    d.polygon([(cx - 80 * s, cy - 10 * s), (cx - 135 * s, cy - 50 * s), (cx - 70 * s, cy + 25 * s)], fill=(250, 205, 170))
-    d.polygon([(cx + 80 * s, cy - 10 * s), (cx + 135 * s, cy - 50 * s), (cx + 70 * s, cy + 25 * s)], fill=(250, 205, 170))
-    d.ellipse([cx - 85 * s, cy - 80 * s, cx + 85 * s, cy + 90 * s], fill=(250, 205, 170))
-    d.ellipse([cx - 38 * s, cy - 15 * s, cx - 20 * s, cy + 5 * s], fill=(40, 30, 30))
-    d.ellipse([cx + 20 * s, cy - 15 * s, cx + 38 * s, cy + 5 * s], fill=(40, 30, 30))
-    d.arc([cx - 35 * s, cy + 10 * s, cx + 35 * s, cy + 60 * s], 20, 160, fill=(150, 50, 50), width=int(6 * s))
-    d.polygon([(cx - 90 * s, cy + 90 * s), (cx + 90 * s, cy + 90 * s), (cx + 60 * s, cy + 150 * s), (cx - 60 * s, cy + 150 * s)], fill=RED)
-def reindeer(d, cx, cy, s=1.0):
-    for sx in (-1, 1):
-        x0 = cx + sx * 55 * s
-        d.line([(x0, cy - 70 * s), (cx + sx * 95 * s, cy - 170 * s)], fill=(110, 75, 40), width=int(14 * s))
-        d.line([(cx + sx * 80 * s, cy - 140 * s), (cx + sx * 30 * s, cy - 190 * s)], fill=(110, 75, 40), width=int(12 * s))
-        d.line([(cx + sx * 95 * s, cy - 170 * s), (cx + sx * 130 * s, cy - 215 * s)], fill=(110, 75, 40), width=int(12 * s))
-        d.ellipse([cx + sx * 95 * s - 25 * s, cy - 20 * s, cx + sx * 95 * s + 25 * s, cy + 30 * s], fill=(150, 100, 60))
-    d.ellipse([cx - 80 * s, cy - 90 * s, cx + 80 * s, cy + 95 * s], fill=(160, 108, 64))
-    d.ellipse([cx - 45 * s, cy + 25 * s, cx + 45 * s, cy + 100 * s], fill=(215, 170, 120))
-    d.ellipse([cx - 22 * s, cy + 35 * s, cx + 22 * s, cy + 72 * s], fill=(235, 40, 50))
-    d.ellipse([cx - 45 * s, cy - 25 * s, cx - 25 * s, cy - 3 * s], fill=(30, 20, 20))
-    d.ellipse([cx + 25 * s, cy - 25 * s, cx + 45 * s, cy - 3 * s], fill=(30, 20, 20))
-def snowman(d, cx, cy, s=1.0):
-    d.ellipse([cx - 95 * s, cy + 20 * s, cx + 95 * s, cy + 210 * s], fill=(245, 250, 255))
-    d.ellipse([cx - 68 * s, cy - 90 * s, cx + 68 * s, cy + 50 * s], fill=(250, 253, 255))
-    d.rectangle([cx - 70 * s, cy - 110 * s, cx + 70 * s, cy - 92 * s], fill=(25, 25, 30))
-    d.rectangle([cx - 42 * s, cy - 190 * s, cx + 42 * s, cy - 105 * s], fill=(25, 25, 30))
-    d.ellipse([cx - 28 * s, cy - 62 * s, cx - 12 * s, cy - 46 * s], fill=(20, 20, 20))
-    d.ellipse([cx + 12 * s, cy - 62 * s, cx + 28 * s, cy - 46 * s], fill=(20, 20, 20))
-    d.polygon([(cx, cy - 38 * s), (cx + 62 * s, cy - 22 * s), (cx, cy - 12 * s)], fill=(255, 140, 30))
-    for k in range(3): d.ellipse([cx - 9 * s, cy + 70 * s + k * 42 * s, cx + 9 * s, cy + 88 * s + k * 42 * s], fill=(30, 30, 30))
-    d.rectangle([cx - 68 * s, cy + 18 * s, cx + 68 * s, cy + 40 * s], fill=RED)
-
-def magnifier(d, cx, cy, s=1.0):
-    d.line([(cx + 55 * s, cy + 55 * s), (cx + 120 * s, cy + 125 * s)], fill=(90, 60, 30), width=int(20 * s))
-    d.ellipse([cx - 70 * s, cy - 70 * s, cx + 70 * s, cy + 70 * s], outline=GOLD, width=int(14 * s), fill=(255, 255, 255, 40))
+def shake(img, amt, t):
+    if amt <= 0: return img
+    dx = int(math.sin(t * 91) * amt); dy = int(math.cos(t * 77) * amt)
+    return img.transform(img.size, Image.AFFINE, (1, 0, dx, 0, 1, dy), resample=Image.BILINEAR, fillcolor=(0, 0, 0))
 
 # ---------- scenes ----------
-def scene1(t):  # 0-3
-    img = BG[1].copy(); snow(img, t)
-    topx, topy = tree(img, t)
-    d = ImageDraw.Draw(img, "RGBA")
-    # table glow
-    d.ellipse([140, 1050, 940, 1250], fill=(120, 70, 40, 255)); d.ellipse([170, 1060, 910, 1210], fill=(160, 100, 60, 255))
-    star_y = topy - 6
-    if t < 0.9:
-        s = 1 + 0.06 * math.sin(t * 8)
-        star(d, topx, star_y, 70 * s)
-    elif t < 1.5:
-        p = (t - 0.9) / 0.6
-        star(d, topx + math.sin(p * 6) * 14, star_y - 330 * ease_out(p), 70 * (1 - 0.6 * p), fill=GOLD + (int(255 * (1 - p)),))
-        for k in range(10):
-            a = k / 10 * math.tau + p; r = 40 + 190 * p
-            d.ellipse([topx + r * math.cos(a) - 6, star_y + r * math.sin(a) - 6, topx + r * math.cos(a) + 6, star_y + r * math.sin(a) + 6], fill=(255, 235, 150, int(255 * (1 - p))))
-    else:
-        pul = 0.5 + 0.5 * math.sin((t - 1.5) * 6)
-        for k in range(14):  # dashed empty slot
-            a0 = k / 14 * 360; d.arc([topx - 68, star_y - 68, topx + 68, star_y + 68], a0, a0 + 14, fill=(255, 255, 255, int(110 + 120 * pul)), width=6)
-        text_c(img, (topx, star_y), "?", F(90, True), fill=(255, 255, 255, int(170 + 80 * pul))[:3])
-    a1 = ease_out(prog(t, 0.1, 0.4)); a2 = ease_out(prog(t, 1.5, 0.4))
-    caption(img, [("Christmas dinner was", a1), ("going fine…", a1), ("until the tree star vanished.", a2)] if False else
-            [("Christmas dinner was going fine…", a1 * (1 if t < 1.5 else 0.55)), ("…until the tree star vanished.", a2)], 1450, size=52)
+CAP_Y = 1380  # keep captions above the Reels UI
+
+def s_dinner(t):  # 0.0 – 1.4
+    img = grade(kb("dinner", 0.66, 0.40, 1.0, 0.70, 0.38, 1.12, t / 1.4), warm=1.04)
+    shade(img, CAP_Y - 260, CAP_Y + 260, 150)
+    rich_line(img, [("Christmas dinner was", WHITE)], W / 2, CAP_Y - 50, 74, pop(t, 0.05))
+    rich_line(img, [("going ", WHITE), ("fine…", GOLD)], W / 2, CAP_Y + 55, 74, pop(t, 0.35))
     return img
 
-def scene2(t):  # 3-7 (t local 0..4)
-    img = BG[2].copy(); snow(img, t + 3)
-    art = os.path.join(ASSETS, "artwork.png")
-    d = ImageDraw.Draw(img, "RGBA")
-    text_c(img, (W / 2, 230), "SUSPECTS", F(84, True), fill=GOLD, stroke=4, stroke_fill=(60, 10, 20))
-    if os.path.exists(art):
-        a = Image.open(art).convert("RGB"); a.thumbnail((960, 1000))
-        p = back_out(prog(t, 0.2, 0.5)); a = a.resize((max(1, int(a.width * p)), max(1, int(a.height * p))))
-        img.paste(a, (W // 2 - a.width // 2, 800 - a.height // 2))
-    else:
-        cards = [("ELF", elf, 0.2), ("REINDEER", reindeer, 0.7), ("SNOWMAN", snowman, 1.2)]
-        for i, (name, fn, t0) in enumerate(cards):
-            p = back_out(prog(t, t0, 0.45)); cx = 205 + i * 335; cy = 640 + (1 - p) * 500
-            if p <= 0.01: continue
-            lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); ld = ImageDraw.Draw(lay)
-            ld.rounded_rectangle([cx - 150, cy - 250, cx + 150, cy + 300], 40, fill=(255, 247, 230, 255))
-            ld.rounded_rectangle([cx - 150, cy - 250, cx + 150, cy + 300], 40, outline=GOLD, width=8)
-            fn(ld, cx, cy + 20, 1.0 if name != "SNOWMAN" else 0.95)
-            ld.text((cx, cy + 255), name, font=F(40, True), fill=(120, 30, 40), anchor="mm")
-            img.paste(Image.alpha_composite(img.convert("RGBA"), lay).convert("RGB"))
-        # magnifier sweeps across
-        if t > 1.9:
-            mp = prog(t, 1.9, 1.6); mx = 150 + 780 * (0.5 - 0.5 * math.cos(mp * math.pi * 1.0)); my = 1000 + 40 * math.sin(mp * 6)
-            d = ImageDraw.Draw(img, "RGBA"); magnifier(d, mx, my, 1.4)
-    a = ease_out(prog(t, 2.0, 0.4)); bounce = 1 + 0.04 * math.sin(t * 9)
-    caption(img, [("Who do you question first?", a)], 1450, scale=bounce * 1.05, size=68)
-    return img
-
-def phone(img, t, x, y, w=420, h=760):
+def s_tree(t):  # 1.4 – 2.3  (local 0 – 0.9)
+    img = grade(kb("tree", 0.5, 0.30, 1.0, 0.5, 0.22, 1.35, t / 0.9), warm=1.03, vignette=0.6)
     lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
-    d.rounded_rectangle([x - w / 2, y - h / 2, x + w / 2, y + h / 2], 60, fill=(20, 20, 26), outline=(200, 200, 215), width=6)
-    sx0, sy0, sx1, sy1 = x - w / 2 + 22, y - h / 2 + 60, x + w / 2 - 22, y + h / 2 - 40
-    d.rounded_rectangle([sx0, sy0, sx1, sy1], 30, fill=(250, 244, 228))
-    d.text((x, sy0 + 50), "CASE FILE", font=F(40, True), fill=(120, 30, 40), anchor="mm")
-    for i in range(4):
-        a = ease_out(prog(t, 0.4 + i * 0.7, 0.35)); yy = sy0 + 140 + i * 130
-        if a <= 0: continue
-        d.rounded_rectangle([sx0 + 24, yy, sx1 - 24, yy + 100], 20, fill=(255, 255, 255), outline=(214, 40, 57), width=4)
-        d.text((sx0 + 48, yy + 26), f"CLUE {i + 1}", font=F(30, True), fill=(214, 40, 57), anchor="lm")
-        for k, wd in enumerate((0.8, 0.55)):  # blurred-text stand-in: grey bars, no real clues shown
-            d.rounded_rectangle([sx0 + 48, yy + 52 + k * 20, sx0 + 48 + (sx1 - sx0 - 96) * wd * a, yy + 62 + k * 20], 5, fill=(190, 190, 195))
-    img.paste(Image.alpha_composite(img.convert("RGBA"), lay).convert("RGB"))
+    cx, cy = 540, 430; pul = 0.5 + 0.5 * math.sin(t * 18)
+    d.polygon(star_pts(cx, cy, 150), fill=(255, 255, 255, int(40 + 40 * pul)))
+    pts = star_pts(cx, cy, 150) + [star_pts(cx, cy, 150)[0]]
+    for i in range(len(pts) - 1):  # dashed outline
+        (x0, y0), (x1, y1) = pts[i], pts[i + 1]
+        for k in range(0, 6, 2):
+            a, b = k / 6, (k + 1) / 6
+            d.line([(x0 + (x1 - x0) * a, y0 + (y1 - y0) * a), (x0 + (x1 - x0) * b, y0 + (y1 - y0) * b)], fill=(255, 255, 255, 235), width=9)
+    img.paste(lay, (0, 0), lay)
+    rich_line(img, [("?", WHITE)], cx, cy + 8, 120, pop(t, 0.05))
+    stamp(img, "MISSING!", 540, 760, 110, t, 0.15)
+    shade(img, CAP_Y - 200, CAP_Y + 230, 150)
+    rich_line(img, [("…until the tree star", WHITE)], W / 2, CAP_Y - 20, 70, 1.0)
+    rich_line(img, [("VANISHED.", RED)], W / 2, CAP_Y + 85, 92, pop(t, 0.1, 0.25))
+    return shake(img, 14 * (1 - prog(t, 0.0, 0.35)), t)
 
-def person(d, cx, cy, up, col, label=None):
-    d.ellipse([cx - 40, cy - 40, cx + 40, cy + 40], fill=(250, 205, 170))
-    d.rounded_rectangle([cx - 55, cy + 45, cx + 55, cy + 190], 40, fill=col)
-    arm = 70 + 130 * up
-    for sx in (-1, 1):
-        d.line([(cx + sx * 50, cy + 80), (cx + sx * 85, cy + 80 - arm)], fill=col, width=30)
-        d.ellipse([cx + sx * 85 - 22, cy + 80 - arm - 22, cx + sx * 85 + 22, cy + 80 - arm + 22], fill=(250, 205, 170))
-    if label and up > 0.6:
-        d.ellipse([cx - 34, cy - 130, cx + 34, cy - 62], fill=GOLD)
-        d.text((cx, cy - 96), label, font=F(46, True), fill=(60, 20, 20), anchor="mm")
+def s_shock(t):  # 2.3 – 3.0 (local 0 – 0.7)
+    punch = 0.18 * (1 - ease_out(prog(t, 0, 0.25)))
+    img = grade(kb("shock", 0.55, 0.42, 1.25, 0.55, 0.40, 1.55, t / 0.7, punch=punch), sat=1.2)
+    rich_line(img, [("WAIT…", WHITE)], 330, 330, 110, pop(t, 0.05), rot=8)
+    rich_line(img, [("WHO DID IT?!", GOLD)], 600, 470, 96, pop(t, 0.3), rot=-5)
+    return shake(img, 8 * (1 - prog(t, 0, 0.3)), t)
 
-def scene3(t):  # 7-12 (local 0..5)
-    img = BG[3].copy(); snow(img, t + 7, 150)
-    phone(img, t, 540, 560, h=700)
-    text_c(img, (540, 130), "ONE PERSON READS", F(70, True), fill=GOLD, stroke=4, stroke_fill=(10, 20, 60))
-    d = ImageDraw.Draw(img, "RGBA")
-    d.ellipse([60, 1200, 1020, 1580], fill=(120, 70, 40, 255)); d.ellipse([90, 1215, 990, 1540], fill=(165, 105, 62, 255))
-    cols = [(214, 40, 57), (24, 120, 70), (60, 110, 200), (200, 120, 30), (150, 70, 160)]
-    labs = ["E", "R", "S", "R", "E"]
-    for i in range(5):
-        up = ease_out(prog(t, 3.0 + i * 0.18, 0.4))
-        cx = 160 + i * 190; person(d, cx, 1260 + (20 if i % 2 else 0), up, cols[i], labs[i])
-    a3 = ease_out(prog(t, 2.6, 0.4))
-    if a3 > 0: text_c(img, (540, 960), "EVERYONE VOTES", F(66, True), fill=(255, 255, 255, 255)[:3], stroke=4, stroke_fill=(10, 20, 60))
-    a = back_out(prog(t, 4.0, 0.45))
-    if a > 0.02:
-        caption(img, [("No printer needed.", 1)], 1730, scale=1.0 * a, size=72)
+def polaroid(name, crop, size=420, label="", num=1):
+    ph = kb(name, *crop, 1.0, out=(size, size)) if False else None
+    cx, cy, z = crop
+    im = photo(name); iw, ih = im.size; side = min(iw, ih) / z
+    x0 = clamp(cx * iw - side / 2, 0, iw - side); y0 = clamp(cy * ih - side / 2, 0, ih - side)
+    ph = grade_small(im.resize((size, size), Image.BICUBIC, box=(x0, y0, x0 + side, y0 + side)))
+    card = Image.new("RGBA", (size + 50, size + 170), (252, 250, 244, 255)); d = ImageDraw.Draw(card)
+    card.paste(ph, (25, 25))
+    d.text((card.width / 2, size + 62), f"SUSPECT #{num}", font=F(30, False), fill=(140, 140, 140), anchor="mm")
+    d.text((card.width / 2, size + 115), label, font=F(52), fill=INK, anchor="mm")
+    sh = Image.new("RGBA", (card.width + 60, card.height + 60), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rectangle([30, 42, 30 + card.width, 42 + card.height], fill=(0, 0, 0, 150))
+    sh = sh.filter(ImageFilter.GaussianBlur(14)); sh.paste(card, (30, 30), card)
+    ImageDraw.Draw(sh).rectangle([sh.width / 2 - 70, 14, sh.width / 2 + 70, 58], fill=(255, 236, 170, 210))  # tape
+    return sh
+def grade_small(im): return ImageEnhance.Contrast(ImageEnhance.Color(im).enhance(1.15)).enhance(1.06)
+
+LINEUP_BG = None
+def lineup_bg():
+    global LINEUP_BG
+    if LINEUP_BG is None:
+        bg = kb("lights", 0.5, 0.5, 1.0, 0.5, 0.5, 1.0, 0).filter(ImageFilter.GaussianBlur(22))
+        bg = ImageEnhance.Brightness(bg).enhance(0.45)
+        d = ImageDraw.Draw(bg, "RGBA")
+        for k, y in enumerate(range(380, 1300, 92)):  # police line-up height chart
+            d.line([(0, y), (W, y)], fill=(255, 255, 255, 70), width=4)
+            d.text((24, y - 8), f"{7 - k * 0.5:.1f}ft" if k < 11 else "", font=F(28, False), fill=(255, 255, 255, 120), anchor="ls")
+        LINEUP_BG = bg
+    return LINEUP_BG.copy()
+
+POLS = None
+def s_suspects(t):  # 3.0 – 7.0 (local 0 – 4)
+    global POLS
+    if POLS is None:
+        POLS = [polaroid("elf", (0.50, 0.28, 2.0), 300, "ELF", 1), polaroid("reindeer", (0.66, 0.48, 1.0), 300, "REINDEER", 2),
+                polaroid("snowman", (0.25, 0.55, 1.0), 300, "SNOWMAN", 3)]
+    img = lineup_bg(); snow(img, t + 3, 140)
+    rich_line(img, [("THE ", WHITE), ("SUSPECTS", GOLD)], W / 2, 250, 96, pop(t, 0.0))
+    spots = [(185, 830, -6, 0.15), (540, 770, 3, 0.45), (895, 840, 6, 0.75)]
+    focus = int(((t - 1.6) / 0.55)) % 3 if t > 1.6 else -1
+    for i, (pol, (x, y, r, t0)) in enumerate(zip(POLS, spots)):
+        p = prog(t, t0, 0.35)
+        if p <= 0: continue
+        yy = y - (1 - back_out(p, 1.5)) * 900
+        rr = r + (1 - ease_out(p)) * 25 + (math.sin(t * 10) * 2.5 if focus == i else 0)
+        sc = 1.0 + (0.07 if focus == i else 0)
+        pl = pol.rotate(rr, expand=True, resample=Image.BICUBIC)
+        if sc != 1: pl = pl.resize((int(pl.width * sc), int(pl.height * sc)), Image.BICUBIC)
+        img.paste(pl, (int(x - pl.width / 2), int(yy - pl.height / 2)), pl)
+    if t > 1.6 and focus >= 0:
+        x, y = spots[focus][0], spots[focus][1]
+        rich_line(img, [("?", GOLD)], x + 95, y - 250, 120, 1.0 + 0.08 * math.sin(t * 14), rot=-10)
+    shade(img, CAP_Y - 70, CAP_Y + 320, 180)
+    rich_line(img, [("Who do you ", WHITE), ("question first?", GOLD)], W / 2, CAP_Y + 110, 66, pop(t, 1.4))
+    rich_line(img, [("Comment your suspect ↓", WHITE)], W / 2, CAP_Y + 225, 46, pop(t, 2.6), stroke=7)
     return img
+
+def s_phone(t):  # 7.0 – 9.6 (local 0 – 2.6)
+    img = grade(kb("phone", 0.42, 0.36, 1.25, 0.40, 0.35, 1.45, t / 2.6), warm=1.02, vignette=0.35)
+    for i in range(4):
+        s = pop(t, 0.35 + i * 0.38, 0.28)
+        if s <= 0.01: continue
+        cw, ch = 330, 96; lay = Image.new("RGBA", (cw + 20, ch + 20), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+        d.rounded_rectangle([10, 10, 10 + cw, 10 + ch], 26, fill=(255, 255, 255, 245), outline=RED + (255,), width=6)
+        d.text((36, 10 + ch / 2), f"CLUE {i + 1}", font=F(38), fill=RED, anchor="lm")
+        d.text((cw - 20, 10 + ch / 2), "?", font=F(44), fill=INK, anchor="mm")
+        lay = lay.resize((int(lay.width * s), int(lay.height * s)), Image.BICUBIC)
+        x = 820 if i % 2 == 0 else 250; y = 320 + i * 130
+        img.paste(lay, (int(x - lay.width / 2), int(y - lay.height / 2)), lay)
+    shade(img, CAP_Y - 200, CAP_Y + 230, 170)
+    rich_line(img, [("One person reads", WHITE)], W / 2, CAP_Y - 30, 74, pop(t, 0.05))
+    rich_line(img, [("4 clues", GOLD)], W / 2, CAP_Y + 75, 96, pop(t, 0.35))
+    return img
+
+def s_party(t):  # 9.6 – 12.0 (local 0 – 2.4)
+    img = grade(kb("party", 0.44, 0.40, 1.0, 0.70, 0.38, 1.08, t / 2.4), warm=1.03, vignette=0.35)
+    bubble(img, "ELF!", 260, 300, t, 0.2, GOLD, tail=1)
+    bubble(img, "SNOWMAN!", 760, 220, t, 0.45, WHITE, tail=-1)
+    bubble(img, "NO, REINDEER!", 290, 560, t, 0.7, (120, 220, 150), tail=1)
+    shade(img, CAP_Y - 220, CAP_Y + 260, 170)
+    rich_line(img, [("Everyone ", WHITE), ("votes!", GOLD)], W / 2, CAP_Y - 80, 84, pop(t, 0.05))
+    stamp(img, "NO PRINTER NEEDED", W / 2, CAP_Y + 80, 76, t, 1.05, color=GOLD, rot=-6)
+    return shake(img, 10 * (1 - prog(t, 1.05, 0.25)) if t > 1.05 else 0, t)
 
 def cover_standin():
-    c = Image.new("RGB", (640, 860), (16, 60, 50)); d = ImageDraw.Draw(c)
-    c.paste(gradient((10, 40, 70), (20, 100, 70)).resize((640, 860)), (0, 0)); d = ImageDraw.Draw(c, "RGBA")
+    c = Image.new("RGB", (640, 860)); bg = kb("tree", 0.5, 0.3, 1.0, 0.5, 0.3, 1.0, 0, out=(640, 860))
+    c.paste(ImageEnhance.Brightness(bg).enhance(0.55)); d = ImageDraw.Draw(c, "RGBA")
+    d.rectangle([0, 560, 640, 860], fill=(10, 20, 30, 200))
     d.rounded_rectangle([14, 14, 626, 846], 28, outline=GOLD, width=8)
-    d.text((320, 90), "A CHRISTMAS MYSTERY", font=F(34, True), fill=GOLD, anchor="mm")
-    for i, (yb, wd, ht) in enumerate([(640, 340, 190), (530, 280, 170), (430, 220, 150)]):
-        d.polygon([(320 - wd / 2, yb), (320 + wd / 2, yb), (320, yb - ht)], fill=GREEN if i % 2 == 0 else DGREEN)
-    d.ellipse([290, 215, 350, 275], outline=(255, 255, 255, 200), width=5)
-    d.text((320, 245), "?", font=F(50, True), fill=(255, 255, 255), anchor="mm")
-    d.text((320, 720), "The Case of the", font=F(46, True), fill=CREAM, anchor="mm")
-    d.text((320, 780), "MISSING TREE STAR", font=F(52, True), fill=GOLD, anchor="mm")
+    d.text((320, 80), "A CHRISTMAS MYSTERY GAME", font=F(30, False), fill=GOLD, anchor="mm")
+    d.polygon(star_pts(320, 280, 90), outline=WHITE, fill=(255, 255, 255, 50), width=6)
+    d.text((320, 285), "?", font=F(80), fill=WHITE, anchor="mm")
+    d.text((320, 640), "The Case of the", font=F(46, False), fill=WHITE, anchor="mm")
+    d.text((320, 720), "MISSING", font=F(70), fill=GOLD, anchor="mm")
+    d.text((320, 790), "TREE STAR", font=F(70), fill=GOLD, anchor="mm")
     return c
 
-def scene4(t):  # 12-15 (local 0..3)
-    img = BG[4].copy(); snow(img, t + 12)
-    cp = os.path.join(ASSETS, "cover.png")
-    cov = Image.open(cp).convert("RGB") if os.path.exists(cp) else cover_standin()
-    cov.thumbnail((640, 860))
-    p = back_out(prog(t, 0.1, 0.55)); rot = (1 - ease_out(prog(t, 0.1, 0.6))) * -12
-    cw, ch = max(1, int(cov.width * p)), max(1, int(cov.height * p))
-    c = cov.resize((cw, ch)).convert("RGBA")
-    shadow = Image.new("RGBA", (cw + 80, ch + 80), (0, 0, 0, 0)); ImageDraw.Draw(shadow).rounded_rectangle([40, 55, cw + 40, ch + 55], 30, fill=(0, 0, 0, 140))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(18)); shadow.paste(c, (40, 40), c)
-    shadow = shadow.rotate(rot, expand=True, resample=Image.BICUBIC)
-    img.paste(shadow, (W // 2 - shadow.width // 2, 560 - shadow.height // 2), shadow)
-    a = ease_out(prog(t, 0.7, 0.4))
-    if a > 0:
-        d = ImageDraw.Draw(img, "RGBA")
-        text_c(img, (W / 2, 1140), "The Case of the Missing Tree Star", F(50, True), fill=CREAM, stroke=3, stroke_fill=(0, 30, 20))
-        pp = back_out(prog(t, 1.0, 0.45)); w2, h2 = 190 * pp, 110 * pp
-        d.rounded_rectangle([W / 2 - w2 / 2, 1290 - h2 / 2, W / 2 + w2 / 2, 1290 + h2 / 2], 40, fill=GOLD)
-        if pp > 0.6: text_c(img, (W / 2, 1290), "$5", F(int(84 * pp), True), fill=(60, 20, 20))
-    b = ease_out(prog(t, 1.6, 0.4))
-    if b > 0:
-        pulse = 1 + 0.03 * math.sin(t * 8)
-        caption(img, [("Link in bio", b)], 1480, scale=1.2 * pulse, size=70)
+END_BG = None; COVER = None
+def s_end(t):  # 12 – 15 (local 0 – 3)
+    global END_BG, COVER
+    if END_BG is None:
+        END_BG = ImageEnhance.Brightness(kb("lights", 0.5, 0.5, 1.2, 0.5, 0.5, 1.2, 0).filter(ImageFilter.GaussianBlur(10))).enhance(0.7)
+        cp = os.path.join(ASSETS, "cover.png")
+        COVER = Image.open(cp).convert("RGB") if os.path.exists(cp) else cover_standin(); COVER.thumbnail((600, 800))
+    img = END_BG.copy(); snow(img, t + 12)
+    p = back_out(prog(t, 0.05, 0.5), 1.6); rot = (1 - ease_out(prog(t, 0.05, 0.6))) * -14 + math.sin(t * 2) * 1.2
+    cw, ch = max(1, int(COVER.width * p)), max(1, int(COVER.height * p))
+    c = COVER.resize((cw, ch)).convert("RGBA")
+    sh = Image.new("RGBA", (cw + 100, ch + 100), (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle([50, 70, cw + 50, ch + 70], 30, fill=(0, 0, 0, 170))
+    sh = sh.filter(ImageFilter.GaussianBlur(20)); sh.paste(c, (50, 50), c); sh = sh.rotate(rot, expand=True, resample=Image.BICUBIC)
+    img.paste(sh, (W // 2 - sh.width // 2, 620 - sh.height // 2), sh)
+    rich_line(img, [("Tonight's game is ", WHITE), ("sorted.", GOLD)], W / 2, 1150, 62, pop(t, 0.6))
+    s = pop(t, 0.9, 0.35)
+    if s > 0.01:
+        lay = Image.new("RGBA", (300, 170), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+        d.rounded_rectangle([10, 10, 290, 160], 70, fill=RED + (255,), outline=WHITE + (255,), width=8)
+        d.text((150, 88), "$5", font=F(110), fill=WHITE, anchor="mm")
+        lay = lay.rotate(-6, expand=True, resample=Image.BICUBIC)
+        lay = lay.resize((int(lay.width * s), int(lay.height * s)), Image.BICUBIC); img.paste(lay, (int(W / 2 - lay.width / 2), int(1300 - lay.height / 2)), lay)
+    pul = 1 + 0.05 * math.sin(t * 9) * (t > 1.6)
+    rich_line(img, [("LINK IN BIO", GOLD)], W / 2, 1480, 92, pop(t, 1.4) * pul)
     return img
 
-CUTS = [0, 3, 7, 12]
+SCENES = [(0.0, 1.4, s_dinner), (1.4, 2.3, s_tree), (2.3, 3.0, s_shock), (3.0, 7.0, s_suspects),
+          (7.0, 9.6, s_phone), (9.6, 12.0, s_party), (12.0, 15.0, s_end)]
 def frame(i):
     t = i / FPS
-    if t < 3: img = scene1(t)
-    elif t < 7: img = scene2(t - 3)
-    elif t < 12: img = scene3(t - 7)
-    else: img = scene4(t - 12)
-    for c in CUTS[1:]:  # quick white flash on each cut
-        f = (t - c) / 0.18
-        if 0 <= f < 1:
-            img = Image.blend(img, Image.new("RGB", (W, H), (255, 255, 255)), (1 - f) * 0.7)
+    for a, b, fn in SCENES:
+        if a <= t < b: img = fn(t - a); break
+    for a, _, _ in SCENES[1:]:
+        f = (t - a) / 0.12
+        if 0 <= f < 1: img = Image.blend(img, Image.new("RGB", (W, H), WHITE), (1 - f) * (0.85 if a == 3.0 else 0.45))
     return img
 
 # ---------- audio ----------
+SR = 44100
+def tone(f, d, kind="pluck", vol=0.3):
+    n = int(d * SR); t = np.arange(n) / SR
+    if kind == "pluck":
+        s = (np.sin(2 * np.pi * f * t) + 0.35 * np.sin(4 * np.pi * f * t) + 0.12 * np.sin(6 * np.pi * f * t)) * np.exp(-t * 5)
+    elif kind == "bass":
+        s = np.sin(2 * np.pi * f * t) * np.exp(-t * 4) + 0.2 * np.sin(4 * np.pi * f * t) * np.exp(-t * 7)
+    return s * np.minimum(1, t / 0.004) * vol
+def bell(f0, gain, decay=2.0, L=3.0):
+    t = np.arange(int(L * SR)) / SR
+    return gain * sum(a * np.sin(2 * np.pi * f0 * m * t) * np.exp(-t * decay * (1 + 0.6 * k)) for k, (m, a) in enumerate([(1, 1), (2.76, .45), (5.4, .25), (8.9, .12)])) * np.minimum(1, t / 0.003)
+def add(y, s, t0):
+    i = int(t0 * SR); j = min(len(y), i + len(s))
+    if i < len(y): y[i:j] += s[: j - i]
+
+def music(y, t0, t1, beat=0.3):
+    """Jingle Bells (public domain) – bright pluck + bass + sleigh bells, between t0 and t1."""
+    N = {"C5": 523.3, "D5": 587.3, "E5": 659.3, "F5": 698.5, "G5": 784.0, "A5": 880, "B4": 493.9, "C6": 1046.5}
+    mel = [("E5", 1), ("E5", 1), ("E5", 2), ("E5", 1), ("E5", 1), ("E5", 2), ("E5", 1), ("G5", 1), ("C5", 1.5), ("D5", .5), ("E5", 4),
+           ("F5", 1), ("F5", 1), ("F5", 1.5), ("F5", .5), ("F5", 1), ("E5", 1), ("E5", 1), ("E5", .5), ("E5", .5),
+           ("E5", 1), ("D5", 1), ("D5", 1), ("E5", 1), ("D5", 2), ("G5", 2)]
+    bass = [130.8, 196.0, 130.8, 196.0, 174.6, 130.8, 196.0, 130.8]
+    t = t0; k = 0
+    while t < t1:
+        for nme, d in mel:
+            if t >= t1: break
+            add(y, tone(N[nme], min(d * beat, t1 - t) + 0.25, vol=0.16), t); t += d * beat
+    t = t0
+    while t < t1:  # bass on beats, sleigh bells on 8ths
+        add(y, tone(bass[k % len(bass)] / 2 * 2, beat * 1.8, "bass", 0.20), t); k += 1
+        for h in (0, 0.5):
+            n = int(0.09 * SR); nz = np.random.default_rng(int(t * 1000 + h * 7)).standard_normal(n)
+            nz = np.diff(np.concatenate([[0], nz])) * np.exp(-np.arange(n) / SR * 40) * (0.05 if h else 0.08)
+            add(y, nz, t + h * beat)
+        t += beat
+
 def make_audio():
-    sr = 44100; n = sr * DUR; y = np.zeros(n)
-    def bell(t0, f0, gain, decay=2.2):
-        i0 = int(t0 * sr); L = int(3.0 * sr); tt = np.arange(L) / sr
-        s = sum(a * np.sin(2 * np.pi * f0 * m * tt) * np.exp(-tt * decay * (1 + 0.6 * k))
-                for k, (m, a) in enumerate([(1, 1.0), (2.76, 0.45), (5.4, 0.25), (8.9, 0.12)]))
-        s *= np.minimum(1, tt / 0.003)
-        y[i0:i0 + L] += (gain * s)[: n - i0]
-    bell(3.0, 1318.5, 0.55)           # main ding on first cut
-    bell(7.0, 987.8, 0.22); bell(12.0, 1568, 0.25)
-    for t0 in (3.3, 3.8, 4.3): bell(t0, 1760, 0.07, decay=8)       # suspect pops
-    for i in range(5): bell(10.0 + i * 0.18, 1174.7 + i * 80, 0.06, decay=9)  # hands up ticks
-    # soft pad underneath (Am - F - C - G, low and quiet)
-    tt = np.arange(n) / sr
-    for (st, dur, notes) in [(0, 3.75, (220, 261.6, 329.6)), (3.75, 3.75, (174.6, 220, 261.6)), (7.5, 3.75, (130.8, 196, 261.6)), (11.25, 3.75, (196, 246.9, 293.7))]:
-        i0, i1 = int(st * sr), int((st + dur) * sr); seg = np.zeros(i1 - i0); x = tt[i0:i1] - st
-        for f in notes: seg += np.sin(2 * np.pi * f * x) * 0.5
-        env = np.minimum(1, x / 0.4) * np.minimum(1, (dur - x) / 0.4)
-        y[i0:i1] += seg * env * 0.035
-    y *= np.minimum(1, (DUR - tt) / 0.5)  # fade out
-    y = np.tanh(y * 1.2) * 0.9
-    pcm = (y * 32767).astype("<i2")
+    n = SR * DUR; y = np.zeros(n)
+    music(y, 0.0, 1.4)
+    # record scratch at 1.4 (music stops when the star vanishes)
+    L = int(0.35 * SR); tt = np.arange(L) / SR
+    sweep = np.sin(2 * np.pi * np.cumsum(np.interp(tt, [0, .1, .2, .35], [900, 200, 700, 80])) / SR)
+    scratch = (0.5 * sweep + 0.4 * np.random.default_rng(1).standard_normal(L)) * np.exp(-tt * 6) * 0.35
+    add(y, scratch, 1.4)
+    for k in range(5): add(y, tone(110 - k * 6, 0.25, "bass", 0.25), 1.55 + k * 0.28)  # suspense thumps
+    add(y, -0.5 * tone(70, 0.4, "bass", 0.6), 2.3)  # hit on shocked face
+    add(y, bell(1318.5, 0.55), 3.0)  # THE ding on the first big cut
+    music(y, 3.0, 14.6, beat=0.3)
+    for k, t0 in enumerate([3.15, 3.45, 3.75]): add(y, tone(1568 + k * 200, 0.25, vol=0.18), t0)  # suspect pops
+    for t0 in [7.35, 7.73, 8.11, 8.49]: add(y, tone(1975, 0.18, vol=0.15), t0)  # clue pops
+    for t0 in [9.8, 10.05, 10.3]: add(y, tone(1318, 0.2, vol=0.15), t0)  # vote bubbles
+    add(y, -0.6 * tone(80, 0.4, "bass", 0.7), 10.65)  # stamp thud
+    add(y, bell(1568, 0.35), 12.0); add(y, bell(2093, 0.2), 12.95)
+    tt = np.arange(n) / SR; y *= np.minimum(1, (DUR - tt) / 0.6)
+    y = np.tanh(y * 1.3) * 0.85
     with wave.open(TMPWAV, "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(pcm.tobytes())
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((y * 32767).astype("<i2").tobytes())
 
 def main():
-    make_audio()
+    fetch(); make_audio()
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-           "-i", TMPWAV, "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
+           "-i", TMPWAV, "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
            "-shortest", "-movflags", "+faststart", OUT]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
-    for i in range(FPS * DUR):
-        p.stdin.write(frame(i).tobytes())
-    p.stdin.close(); p.wait(); os.remove(TMPWAV)
-    print("wrote", OUT)
+    for i in range(FPS * DUR): p.stdin.write(frame(i).tobytes())
+    p.stdin.close(); p.wait(); os.remove(TMPWAV); print("wrote", OUT)
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if len(sys.argv) > 1 and sys.argv[1] == "preview":  # python3 make_reel.py preview 0.5 2 5 ...
+        fetch(); os.makedirs(os.path.join(HERE, "_preview"), exist_ok=True)
+        for s in sys.argv[2:]:
+            frame(int(float(s) * FPS)).save(os.path.join(HERE, "_preview", f"{s}.jpg"))
+    else:
+        main()
