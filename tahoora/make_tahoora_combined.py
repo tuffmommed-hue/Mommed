@@ -27,10 +27,25 @@ STORY = [
     ("7293", "Details that matter.", "push"),
     ("7302", "Spaces to make your own.", "push"),
 ]
-LAST_LEN = 5.4                                  # final shot holds for the end card
+LAST_LEN = 7.0                                  # final shot holds for the end card
 STARTS = [i * SHOT for i in range(len(STORY))]
-DUR = STARTS[-1] + LAST_LEN                     # 27.0 s
-END_AT = DUR - 3.0                              # TAHOORA overlay for the last 3 s
+DUR = STARTS[-1] + LAST_LEN                     # 28.6 s
+END_AT = DUR - 4.5                              # end card (logo, headline, phone) for the last 4.5 s
+HEADLINE = ["Ready to build", "your dream home?"]
+PHONE = "056 831 0921"
+PHONE_INTL = "+971 56 831 0921"
+GREEN = (25, 56, 16)
+CREAM = (247, 245, 240)
+LOGO = Image.open(os.path.join(HERE, "logo_clean.png")).convert("RGBA")
+
+# ElevenLabs voiceover (voice: Jacob L.), cut by word timings and placed on the matching shots
+VO_FILE = os.path.join(HERE, "voice", "tahoora_vo_jacob.mp3")
+VO_SEGMENTS = [  # (source start, source end, place at) in seconds
+    (0.05, 1.60, 0.30),    # "Planning your next project?"        -> lit-stairs hook
+    (1.70, 6.72, 3.00),    # "Discover modern architecture ..."  -> street, front, living room
+    (6.90, 12.48, 11.90),  # "From contemporary finishes ..."    -> kitchen, lit stairs
+    (12.58, 15.80, END_AT + 0.10),  # "Tahoora. Contact us ..." -> end card
+]
 
 def length(i): return LAST_LEN if i == len(STORY) - 1 else SHOT
 
@@ -54,13 +69,39 @@ def scene(i, lt):
     T.caption(img, cap, a)
     return img
 
+def _logo(width):
+    return LOGO.resize((width, int(LOGO.height * width / LOGO.width)), Image.LANCZOS)
+_LOGO_W = _logo(760)
+
 def end_overlay(img, t):
     a = T.clamp((t - END_AT) / 0.5)
     if a <= 0: return img
-    img = Image.blend(img, Image.new("RGB", (W, H), (0, 0, 0)), 0.45 * a)
-    T.text_shadow(img, (W / 2, 900), "TAHOORA", T.font(T.FONT_DISP, 120), a, spacing=18)
-    T.text_shadow(img, (W / 2, 1030), "Contact us to discuss your project.", T.font(T.FONT_REG, 46), T.clamp((t - END_AT - 0.25) / 0.5))
-    return img
+    from PIL import ImageDraw
+    card = Image.new("RGB", (W, H), CREAM); d = ImageDraw.Draw(card)
+    def fade(t0): return T.ease((t - END_AT - t0) / 0.45)
+    # logo
+    la = fade(0.2)
+    if la > 0:
+        lg = _LOGO_W.copy(); lg.putalpha(lg.getchannel("A").point(lambda v: int(v * la)))
+        card.paste(lg, ((W - lg.width) // 2, 470 - int(20 * (1 - la))), lg)
+    # headline
+    ha = fade(0.6)
+    if ha > 0:
+        f = T.font(T.FONT_SEMI, 70); col = tuple(int(c * ha + cr * (1 - ha)) for c, cr in zip((28, 28, 28), CREAM))
+        for k, ln in enumerate(HEADLINE): d.text((W / 2, 930 + k * 88), ln, font=f, fill=col, anchor="mm")
+        sub = tuple(int(c * ha + cr * (1 - ha)) for c, cr in zip((110, 110, 110), CREAM))
+        d.text((W / 2, 1125), "Contact us to discuss your project.", font=T.font(T.FONT_REG, 40), fill=sub, anchor="mm")
+    # call button with the number
+    pa = fade(1.0)
+    if pa > 0:
+        s = 0.9 + 0.1 * pa; bw, bh = int(720 * s), int(140 * s); cx, cy = W // 2, 1300
+        btn = tuple(int(c * pa + cr * (1 - pa)) for c, cr in zip(GREEN, CREAM))
+        d.rounded_rectangle([cx - bw // 2, cy - bh // 2, cx + bw // 2, cy + bh // 2], bh // 2, fill=btn)
+        txt = tuple(int(255 * pa + cr * (1 - pa)) for cr in CREAM)
+        d.text((cx, cy), "Call " + PHONE, font=T.font(T.FONT_SEMI, int(62 * s)), fill=txt, anchor="mm")
+        intl = tuple(int(c * pa + cr * (1 - pa)) for c, cr in zip((110, 110, 110), CREAM))
+        d.text((cx, cy + 115), PHONE_INTL, font=T.font(T.FONT_REG, 38), fill=intl, anchor="mm")
+    return Image.blend(img, card, a)
 
 def frame(t):
     i = max(k for k, s in enumerate(STARTS) if s <= t); lt = t - STARTS[i]
@@ -92,14 +133,33 @@ def music(path):
     with wave.open(path, "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((y * 32767).astype("<i2").tobytes())
 
+def mix_voice(wav):
+    """lay the voiceover over the music and duck the music under the narration"""
+    SR = 44100
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", VO_FILE, "-ac", "1", "-ar", str(SR), "-f", "s16le", "-"],
+                         capture_output=True, check=True).stdout
+    vo_src = np.frombuffer(raw, "<i2").astype(np.float64) / 32768
+    with wave.open(wav) as w: mus = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float64) / 32768
+    vo = np.zeros_like(mus); active = np.zeros_like(mus)
+    for s0, s1, at in VO_SEGMENTS:
+        seg = vo_src[int(s0 * SR):int(s1 * SR)].copy(); f = int(0.02 * SR)
+        seg[:f] *= np.linspace(0, 1, f); seg[-f:] *= np.linspace(1, 0, f)
+        i = int(at * SR); j = min(len(vo), i + len(seg)); vo[i:j] += seg[: j - i]; active[i:j] = 1
+    k = int(0.35 * SR); env = np.convolve(active, np.ones(k) / k, mode="same")  # smooth duck in/out
+    duck = 1 - 0.65 * np.clip(env * 1.5, 0, 1)
+    y = mus * duck + vo * 0.95
+    y = y / max(1.0, np.abs(y).max() / 0.95)
+    with wave.open(wav, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((y * 32767).astype("<i2").tobytes())
+
 if __name__ == "__main__":
     import sys
     if len(sys.argv) > 1 and sys.argv[1] == "preview":
         os.makedirs(os.path.join(HERE, "_preview"), exist_ok=True)
         for s in sys.argv[2:]: frame(float(s)).save(os.path.join(HERE, "_preview", f"c_{s}.jpg"))
         sys.exit()
-    out = os.path.join(HERE, "Tahoora_Combined_Walkthrough.mp4"); wav = os.path.join(HERE, "_combined.wav")
-    music(wav)
+    out = os.path.join(HERE, "Tahoora_Combined_Walkthrough_VO.mp4"); wav = os.path.join(HERE, "_combined.wav")
+    music(wav); mix_voice(wav)
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
            "-i", "-", "-i", wav, "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p", "-r", str(FPS),
            "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out]
