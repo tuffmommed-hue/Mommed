@@ -6,3 +6,6 @@ tahoora/storyboard/
 tahoora/_preview/
 tahoora/_*.wav
 __pycache__/
+kitsbits/assets/photos/
+kitsbits/_preview/
+kitsbits/_*.wav
