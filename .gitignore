@@ -5,3 +5,4 @@ tahoora/originals/
 tahoora/storyboard/
 tahoora/_preview/
 tahoora/_*.wav
+__pycache__/
