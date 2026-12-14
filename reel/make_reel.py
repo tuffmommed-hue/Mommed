@@ -17,8 +17,8 @@ OUT = os.path.join(HERE, "reel.mp4"); TMPWAV = os.path.join(HERE, "_audio.wav")
 PX = "https://images.pexels.com/videos/"
 PHOTOS = {  # stills from Pexels videos
     "dinner": "5842391/christmas-party-dinner-friends-new-year-5842391.jpeg", "tree": "6308497/pexels-photo-6308497.jpeg",
-    "shock": "8626657/pexels-photo-8626657.jpeg", "elf": "6518201/pexels-photo-6518201.jpeg",
-    "reindeer": "3195531/animal-footage-herbivore-mammal-3195531.jpeg", "snowman": "10015914/pexels-photo-10015914.jpeg",
+    "shock": "8626657/pexels-photo-8626657.jpeg", "elf": "https://images.pexels.com/photos/6211888/pexels-photo-6211888.jpeg",
+    "reindeer": "https://images.pexels.com/photos/6613569/pexels-photo-6613569.jpeg", "snowman": "10015914/pexels-photo-10015914.jpeg",
     "phone": "6113039/pexels-photo-6113039.jpeg", "party": "6519701/pexels-photo-6519701.jpeg", "lights": "1722968/pexels-photo-1722968.jpeg",
 }
 def fetch():
@@ -26,7 +26,7 @@ def fetch():
     for name, path in PHOTOS.items():
         p = os.path.join(PH, f"{name}.jpg")
         if os.path.exists(p): continue
-        url = PX + path + "?auto=compress&cs=tinysrgb&h=2400"
+        url = (path if path.startswith("http") else PX + path) + "?auto=compress&cs=tinysrgb&h=2400"
         try:
             subprocess.run(["curl", "-sSfL", "-o", p, url], check=True); Image.open(p).verify()
         except Exception:
@@ -218,7 +218,7 @@ POLS = None
 def s_suspects(t):  # 3.0 – 7.0 (local 0 – 4)
     global POLS
     if POLS is None:
-        POLS = [polaroid("elf", (0.50, 0.28, 2.0), 300, "ELF", 1), polaroid("reindeer", (0.66, 0.48, 1.0), 300, "REINDEER", 2),
+        POLS = [polaroid("elf", (0.50, 0.30, 1.35), 300, "ELF", 1), polaroid("reindeer", (0.52, 0.42, 1.25), 300, "REINDEER", 2),
                 polaroid("snowman", (0.25, 0.55, 1.0), 300, "SNOWMAN", 3)]
     img = lineup_bg(); snow(img, t + 3, 140)
     rich_line(img, [("THE ", WHITE), ("SUSPECTS", GOLD)], W / 2, 250, 96, pop(t, 0.0))
@@ -355,6 +355,12 @@ def music(y, t0, t1, beat=0.3):
             add(y, nz, t + h * beat)
         t += beat
 
+def whoosh(d=0.32, vol=0.22):
+    n = int(d * SR); t = np.arange(n) / SR; nz = np.random.default_rng(9).standard_normal(n)
+    k = np.exp(-((t - d * 0.6) / (d * 0.25)) ** 2)  # swell into the cut
+    lp = np.convolve(nz, np.ones(12) / 12, mode="same")
+    return (lp * 2.2 + 0.25 * nz) * k * vol
+
 def make_audio():
     n = SR * DUR; y = np.zeros(n)
     music(y, 0.0, 1.4)
@@ -372,6 +378,7 @@ def make_audio():
     for t0 in [9.8, 10.05, 10.3]: add(y, tone(1318, 0.2, vol=0.15), t0)  # vote bubbles
     add(y, -0.6 * tone(80, 0.4, "bass", 0.7), 10.65)  # stamp thud
     add(y, bell(1568, 0.35), 12.0); add(y, bell(2093, 0.2), 12.95)
+    for t0 in (1.4, 2.3, 7.0, 9.6, 12.0): add(y, whoosh(), t0 - 0.18)
     tt = np.arange(n) / SR; y *= np.minimum(1, (DUR - tt) / 0.6)
     y = np.tanh(y * 1.3) * 0.85
     with wave.open(TMPWAV, "wb") as w:
