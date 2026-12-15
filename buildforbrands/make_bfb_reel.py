@@ -268,7 +268,7 @@ def wordmark(img, cy, t, t0, size=82, a=1.0):
 def cta(img, cy, t, t0, scale=1.0):
     p = eo((t - t0) / 0.4)
     if p <= 0: return
-    label = "DM ‘WEBSITE’ TO GET STARTED."; f = F("Inter-Black", int(42 * scale))
+    label = "BOOK YOUR WEBSITE NOW"; f = F("Inter-Black", int(46 * scale))
     tw = ImageDraw.Draw(Image.new("L", (1, 1))).textlength(label, font=f); bw, bh = int(tw + 90 * scale), int(118 * scale)
     lay = Image.new("RGBA", (bw + 80, bh + 80), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
     d.rounded_rectangle([40, 40, 40 + bw, 40 + bh], bh // 2, fill=BLUE + (150,)); lay = lay.filter(ImageFilter.GaussianBlur(22)); d = ImageDraw.Draw(lay)
@@ -280,18 +280,21 @@ def cta(img, cy, t, t0, scale=1.0):
 
 def s5(t):  # 20-25 final call to action
     img = BG_DARK.copy(); push = 1.0 + 0.05 * eio(t / 3.6)
-    fade = 1 - eio((t - 3.55) / 0.45)
+    fade = 1 - eio((t - 3.0) / 0.45)
     if fade > 0:
         dev = Image.new("RGBA", (W, H), (0, 0, 0, 0)); tmp = Image.new("RGB", (W, H)); tmp.paste(img)
-        place(tmp, laptop(S.bloom_desktop(t + 20)), W / 2 - 60 * push, 1000, 0.70 * push)
-        place(tmp, phone(auto_mview(0)), W / 2 + 290 * push, 1120, 0.38 * push)
+        place(tmp, laptop(S.bloom_desktop(t + 20)), W / 2 - 60 * push, 930, 0.70 * push)
+        place(tmp, phone(auto_mview(0)), W / 2 + 290 * push, 1010, 0.38 * push)
         img = Image.blend(img, tmp, fade)
-    final = eio((t - 3.55) / 0.5)
+    final = eio((t - 3.0) / 0.5)
     wy = lerp(290, 820, final); wordmark(img, wy, t, 0.25, size=int(lerp(80, 92, final)))
     text_line(img, words("YOUR BRAND. YOUR WEBSITE.", col=GREY), W / 2, wy + 105, 40, t, 0.75, font="Inter-SemiBold", stagger=0.05, rise=14, spacing=3)
-    cta(img, lerp(1440, 1120, final), t, 1.55)
+    cta(img, lerp(1455, 1100, final), t, 1.55)
+    if final > 0:  # contact details on the closing card
+        text_line(img, [("BuildForBrandsCo.com", WHITE)], W / 2, 1255, 46, t, 3.3, font="Inter-Bold", stagger=0, rise=12)
+        text_line(img, [("buildforbrandsco@gmail.com", GREY)], W / 2, 1325, 38, t, 3.45, font="Inter-Medium", stagger=0, rise=12)
     if final > 0:  # underline sweep under the wordmark
-        d = ImageDraw.Draw(img); x0 = W / 2 - 380; d.rounded_rectangle([x0, wy + 160, x0 + 760 * eio((t - 3.8) / 0.5), wy + 166], 3, fill=BLUE)
+        d = ImageDraw.Draw(img); x0 = W / 2 - 380; d.rounded_rectangle([x0, wy + 160, x0 + 760 * eio((t - 3.25) / 0.5), wy + 166], 3, fill=BLUE)
     return img
 
 SHOTS = [(0.0, 3.0, s1), (3.0, 4.6, s2a), (4.6, 6.3, s2b), (6.3, 8.0, s2c), (8.0, 14.0, s3), (14.0, 20.0, s4), (20.0, 25.0, s5)]
@@ -396,7 +399,7 @@ def make_audio(path):
     y = music()
     for t0 in (3.0, 4.6, 6.3, 8.0): add(y, whoosh(), t0 - 0.32)
     add(y, whoosh(0.6, 0.2), 13.75); add(y, whoosh(0.8, 0.22), 19.6); add(y, whoosh(0.7, 0.15, False), 15.0)
-    add(y, glitch_sfx(), 1.38); add(y, impact(0.9), 1.55); add(y, impact(0.55), 23.6)
+    add(y, glitch_sfx(), 1.38); add(y, impact(0.9), 1.55); add(y, impact(0.55), 23.05)
     for t0 in (4.1, 8.6, 9.3, 9.85, 12.3, 13.0): add(y, click(), t0)
     add(y, chime(), 15.8)
     y[: int(1.55 * SR)] *= 0.8
