@@ -12,3 +12,5 @@ kitsbits/_*.wav
 buildforbrands/assets/photos/
 buildforbrands/_preview/
 buildforbrands/_*.wav
+kitsbits_inside/_preview/
+kitsbits_inside/_*.wav
