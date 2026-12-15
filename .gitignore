@@ -9,3 +9,6 @@ __pycache__/
 kitsbits/assets/photos/
 kitsbits/_preview/
 kitsbits/_*.wav
+buildforbrands/assets/photos/
+buildforbrands/_preview/
+buildforbrands/_*.wav
