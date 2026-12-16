@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__)); A = os.path.join(HERE, "assets")
-W, H, FPS, DUR = 1080, 1920, 30, 24.0
+W, H, FPS, DUR = 1080, 1920, 30, 26.5
 SS = 2  # supersampling for the moving layer
 VO_AT = 0.3
 
@@ -220,8 +220,7 @@ WORDS = [("var", .08, .32), ("check", .40, .56), ("is", .64, .80), ("done", .96,
          ("they", 8.48, 8.56), ("score", 8.64, 8.88), ("first", 8.96, 9.68), ("one", 9.72, 9.76), ("nil", 9.84, 10.0), ("down", 10.08, 10.8),
          ("zayn", 10.84, 11.36), ("one", 11.4, 11.44), ("on", 11.52, 11.68), ("one", 11.76, 12.4), ("one", 12.48, 12.56), ("all", 12.64, 13.28),
          ("ninetieth", 13.36, 13.76), ("minute", 13.84, 14.48), ("corner", 14.68, 15.2), ("modric", 15.32, 15.6), ("rises", 15.68, 16.56), ("goal", 16.68, 17.28),
-         ("two", 17.36, 17.44), ("one", 17.68, 18.24), ("semi-final", 18.32, 19.2), ("here", 19.32, 19.44), ("we", 19.56, 19.68), ("come", 19.88, 20.4),
-         ("who", 20.44, 20.48), ("do", 20.56, 20.6), ("we", 20.64, 20.72), ("play", 20.8, 20.96), ("next", 21.04, 21.6), ("comment", 21.76, 21.92), ("below", 22.12, 22.64)]
+         ("two", 17.36, 17.44), ("one", 17.68, 18.24), ("first", 18.53, 18.77), ("leg", 18.85, 19.01), ("is", 19.09, 19.25), ("ours", 19.33, 19.97), ("but", 20.13, 20.21), ("it's", 20.29, 20.41), ("not", 20.45, 20.61), ("over", 20.69, 21.21), ("second", 21.41, 21.65), ("leg", 21.73, 21.89), ("next", 21.97, 22.37), ("can", 22.61, 22.77), ("we", 22.85, 22.93), ("finish", 23.01, 23.25), ("the", 23.29, 23.33), ("job", 23.41, 23.73), ("comment", 24.05, 24.29), ("below", 24.37, 25.09)]
 def caption(img, t):
     v = t - VO_AT; cur = None
     for i, (w, a, b) in enumerate(WORDS):
@@ -281,7 +280,8 @@ def s_qf(t):  # 4.6 - 9.0
     img = flatten(BG_DUSK, lay)
     scoreboard(img, 0, 0, "QF", "ESP", WHITE)
     title_emoji(img, (W / 2, 300), "QUARTER-FINAL", "🏆", 104, scale=back((t - 4.65) / 0.3), rot=-2)
-    if t >= 6.25: pill(img, (W / 2, 500), "vs LA LIGA 4TH PLACE", NAVY, emo="🇪🇸", size=58, scale=back((t - 6.25) / 0.3))
+    pill(img, (W / 2, 450), "1ST LEG", RED, size=54, rot=3, scale=back((t - 5.2) / 0.3))
+    if t >= 6.25: pill(img, (W / 2, 600), "vs LA LIGA 4TH PLACE", NAVY, emo="🇪🇸", size=58, scale=back((t - 6.25) / 0.3))
     return img
 
 def s_they(t):  # 9.0 - 11.1
@@ -374,16 +374,17 @@ def s_end(t):  # 18.6 - 24
     player(d, 690, 1650, 470, **ZAC, **cheer(u, 2.6), face=-1); player(d, 880, 1650, 460, **SEVEN, **cheer(u, 3.3), face=-1)
     img = flatten(BG_NIGHT, lay)
     scoreboard(img, 2, 1, "FT", "ESP", WHITE)
-    if t < 20.9:
-        title_emoji(img, (W / 2, 300), "SEMI-FINAL", "🏆", 120, scale=back(u / 0.3))
-        if t >= 19.85: pill(img, (W / 2, 500), "HERE WE COME", ORANGE, emo="🔥", size=62, scale=back((t - 19.85) / 0.3))
+    if t < 21.65:
+        title_emoji(img, (W / 2, 300), "FIRST LEG", "✅", 120, scale=back((t - 18.75) / 0.3))
+        if t >= 19.2: pill(img, (W / 2, 490), "SAN 2-1 ESP", ORANGE, size=62, scale=back((t - 19.2) / 0.3))
+        if t >= 20.4: pill(img, (W / 2, 650), "NOT OVER YET", RED, emo="⚠️", size=56, rot=3, scale=back((t - 20.4) / 0.3))
     else:
-        v = t - 20.9; outlined(img, (W / 2, 280), "PART 25", 120, scale=back(v / 0.3)); outlined(img, (W / 2, 420), "COMING SOON", 110, fill=WHITE, scale=back((v - 0.1) / 0.3))
-        pill(img, (W / 2, 600), "WHO'S NEXT?", YELLOW, fg=DARK, emo="👇", size=62, rot=0, scale=back((v - 0.5) / 0.3))
+        v = t - 21.65; outlined(img, (W / 2, 280), "PART 25", 120, scale=back(v / 0.3)); outlined(img, (W / 2, 420), "SECOND LEG", 110, fill=WHITE, scale=back((v - 0.1) / 0.3))
+        pill(img, (W / 2, 600), "CAN WE FINISH IT?", YELLOW, fg=DARK, emo="👇", size=60, rot=0, scale=back((v - 0.9) / 0.3))
     confetti(img, 18.6, t, 60, 9)
     return img
 
-SCENES = [(0, 2.9, s_var), (2.9, 4.6, s_through), (4.6, 9.0, s_qf), (9.0, 11.1, s_they), (11.1, 13.6, s_zayn), (13.6, 18.6, s_modric), (18.6, 24.01, s_end)]
+SCENES = [(0, 2.9, s_var), (2.9, 4.6, s_through), (4.6, 9.0, s_qf), (9.0, 11.1, s_they), (11.1, 13.6, s_zayn), (13.6, 18.6, s_modric), (18.6, 26.51, s_end)]
 XF = 0.12
 def frame(t):
     for k, (a, b, fn) in enumerate(SCENES):
@@ -416,7 +417,10 @@ def make_audio(path):
     tmp = os.path.join(HERE, "_vo.wav")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(A, "vo_part24.mp3"), "-ac", "1", "-ar", str(SR), tmp], check=True)
     with wave.open(tmp) as w: vo = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(float) / 32768
-    os.remove(tmp)
+    os.remove(tmp); vo = vo[: int(18.30 * SR)]
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(A, "vo_part24_tail.mp3"), "-ac", "1", "-ar", str(SR), tmp], check=True)
+    with wave.open(tmp) as w: tail = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(float) / 32768
+    os.remove(tmp); vo = np.concatenate([vo, np.zeros(int(0.15 * SR)), tail])
     y = np.zeros(N)
     bed = lp(np.random.default_rng(1).standard_normal(N), 900); bed *= 0.05 / (np.abs(bed).mean() + 1e-9) * 0.4
     y += bed
