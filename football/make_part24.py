@@ -129,7 +129,7 @@ def player(d, x, feet, h, kit="san", skin="light", hair="short", hc=(80, 50, 30)
     d.ellipse([hc_[0] - hr, hc_[1] - hr, hc_[0] + hr, hc_[1] + hr * 1.05], fill=SKIN[skin])
     if hair in ("short", "long"):
         d.chord([hc_[0] - hr * 1.04, hc_[1] - hr * 1.1, hc_[0] + hr * 1.04, hc_[1] + hr * 0.6], 180, 360, fill=hc)
-        if hair == "long": d.rectangle([hc_[0] - f * hr * 1.08, hc_[1] - hr * 0.4, hc_[0] - f * hr * 0.25, hc_[1] + hr * 1.2], fill=hc)
+        if hair == "long": xa, xb = sorted((hc_[0] - f * hr * 1.08, hc_[0] - f * hr * 0.25)); d.rectangle([xa, hc_[1] - hr * 0.4, xb, hc_[1] + hr * 1.2], fill=hc)
     elif hair == "cap":
         d.chord([hc_[0] - hr * 1.05, hc_[1] - hr * 1.15, hc_[0] + hr * 1.05, hc_[1] + hr * 0.5], 180, 360, fill=NAVY)
         d.rectangle([hc_[0], hc_[1] - hr * 0.42, hc_[0] + f * hr * 1.55, hc_[1] - hr * 0.22] if f > 0 else [hc_[0] - hr * 1.55, hc_[1] - hr * 0.42, hc_[0], hc_[1] - hr * 0.22], fill=NAVY)
