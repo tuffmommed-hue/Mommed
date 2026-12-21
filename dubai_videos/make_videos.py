@@ -210,46 +210,48 @@ def history():
 
 # ================================================================ VIDEO 2: Palm Springs
 def palm():
-    DUR = 25.0; VO_AT = 0.2
+    """Palm Springs Phase 2 is SOLD OUT (per the broker). Message: proof + missed-it CTA for the next launch."""
+    DUR = 22.5; VO_AT = 0.2
     C = lambda n: os.path.join(CL, n)
     shots = [
-        vclip(C("V7.mp4"), 0.6, 3.5, mode="fit"),                              # 0-3.5 wide crowd, waterfront
-        vclip(C("V3.mp4"), 0.8, 1.5, mode="fit", rot="ccw"),                   # 3.5-5.0 unit board (shot sideways -> rotated)
-        vclip(C("V4.mp4"), 9.2, 1.4, mode="fit"),                              # 5.0-6.4 crowd
-        vclip(C("V1.mp4"), 13.2, 2.9, cx=0.5),                                 # 6.4-9.3 model (villas)
-        vclip(C("V1.mp4"), 16.4, 2.5, cx=0.5),                                 # 9.3-11.8 model (townhouses)
-        vclip(C("V1.mp4"), 19.2, 2.0, cx=0.5),                                 # 11.8-13.8 model (Canyon Park)
-        vclip(C("V1.mp4"), 20.3, 2.2, cx=0.5),                                 # 13.8-16.0 model, green landscape
-        vclip(C("V6.mp4"), 5.6, 3.5, cx=0.5),                                  # 16.0-19.5 lawn / community
-        vclip(C("V1.mp4"), 0.5, 5.5, cx=0.5),                                  # 19.5-25 end card bg (sales centre)
+        vclip(C("V7.mp4"), 0.6, 3.0, mode="fit"),                              # 0-3.0 wide waterfront crowd
+        vclip(C("V3.mp4"), 0.8, 1.4, mode="fit", rot="ccw"),                   # 3.0-4.4 unit board (shot sideways -> rotated)
+        vclip(C("V4.mp4"), 9.2, 2.2, mode="fit"),                              # 4.4-6.6 crowd
+        vclip(C("V1.mp4"), 13.2, 2.0, cx=0.5),                                 # 6.6-8.6 scale model
+        vclip(C("V1.mp4"), 19.2, 1.9, cx=0.5),                                 # 8.6-10.5 model, green landscape
+        vclip(C("V6.mp4"), 5.6, 3.6, cx=0.5),                                  # 10.5-14.1 lawn / community
+        vclip(C("V4.mp4"), 12.0, 1.8, mode="fit"),                             # 14.1-15.9 crowd again
+        vclip(C("V1.mp4"), 0.5, 6.6, cx=0.5),                                  # 15.9-22.5 sales hall (end)
     ]
-    CUTS = (3.5, 5.0, 6.4, 9.3, 11.8, 13.8, 16.0, 19.5)
+    CUTS = (3.0, 4.4, 6.6, 8.6, 10.5, 14.1, 15.9)
     T = lambda s, **k: tag(s if isinstance(s, list) else [s], k.get("size", 120), k.get("fill", WHITE))
     cy = 1230
+    sold = T("SOLD OUT", size=190, fill=GOLD).rotate(5, Image.BICUBIC, expand=True)
     L = [
-        (T("NAKHEEL", size=100, fill=GOLD), 0.3, 1.2, cy), (T(["PALM", "SPRINGS"], size=170), 1.1, 2.6, cy - 40),
-        (T("PHASE 2", size=170, fill=GOLD), 2.4, 3.5, cy),
-        (T(["LAUNCH", "DAY"], size=170), 3.7, 6.35, cy),
-        (T(["4 & 5 BED", "VILLAS"], size=140), 6.7, 9.3, cy),
-        (T(["3 & 4 BED", "TOWNHOUSES"], size=124), 9.5, 11.8, cy),
-        (T(["CANYON", "PARK"], size=150, fill=GOLD), 12.0, 13.75, cy), (T(["ONE GREEN", "LANDSCAPE"], size=124), 13.9, 15.95, cy),
-        (T(["CYCLING.", "POOLS."], size=140), 16.1, 17.6, cy), (T(["COURTS.", "SCHOOL."], size=140, fill=GOLD), 17.7, 19.45, cy),
+        (T("NAKHEEL", size=100, fill=GOLD), 0.3, 1.25, cy), (T(["PALM", "SPRINGS"], size=170), 1.15, 2.2, cy - 40),
+        (T("PHASE 2", size=170), 2.1, 3.15, cy),
+        (sold, 3.2, 6.55, cy),
+        (T(["LAUNCH", "DAY"], size=130), 4.5, 6.55, 1560),
+        (T(["VILLAS &", "TOWNHOUSES"], size=124), 6.9, 9.3, cy), (T(["CANYON", "PARK"], size=150, fill=GOLD), 9.35, 10.45, cy),
+        (T(["CYCLING.", "POOLS."], size=140), 10.6, 12.3, cy), (T(["COURTS.", "SCHOOL."], size=140, fill=GOLD), 12.4, 14.05, cy),
+        (T(["EVERYONE", "WANTED IN"], size=130), 14.2, 15.85, cy),
+        (T(["MISSED", "IT?"], size=170, fill=GOLD), 16.0, 16.9, cy), (T(["BE FIRST ON", "THE NEXT LAUNCH"], size=92), 16.95, 18.25, cy),
     ]
     note = tag(["Source: nakheel.com, Palm Springs"], 40, WHITE, b"SemiBold")
     def ov(img, t):
         img.alpha_composite(K.VIG)
-        if t < 19.4: grad(img, False, 900, 185)
+        if t < 18.2: grad(img, False, 950, 190)
         for lay, a, b, c in L:
             if a <= t < b: show(img, lay, W / 2, c, t, a, b, 34)
-        if 6.4 <= t < 19.4: show(img, note, W / 2, 1830, t, 6.5, 19.4, 8)
-        if t >= 19.5:
+        if 6.7 <= t < 14.1: show(img, note, W / 2, 1830, t, 6.7, 14.1, 8)
+        if t >= 18.3:
             img.alpha_composite(Image.new("RGBA", (W, H), (0, 0, 0, 40)))
-            end_card(img, t, 19.6)
+            end_card(img, t, 18.35)
         cuts_flash(img, t, CUTS)
-    vo = load(os.path.join(A, "vo_palm.mp3"))
+    vo = load(os.path.join(A, "vo_palm2.mp3"))
     amb = np.concatenate([load(C("V4.mp4"), 16.9), load(C("V7.mp4"), 7.6)])
-    wav = mix_and_write(vo, VO_AT, music(DUR, 108, CUTS, (0.1, 19.5), end_drop=None, seed=3), DUR, amb=amb, amb_g=0.45, name="_palm.wav")
-    render(shots, ov, wav, DUR, os.path.join(OUT, "Palm_Springs_Phase2_Launch.mp4"), "palm")
+    wav = mix_and_write(vo, VO_AT, music(DUR, 108, CUTS, (0.1, 3.2, 18.3), end_drop=None, seed=3), DUR, amb=amb, amb_g=0.45, name="_palm.wav")
+    render(shots, ov, wav, DUR, os.path.join(OUT, "Palm_Springs_Phase2_SoldOut.mp4"), "palm")
 
 if __name__ == "__main__":
     w = sys.argv[1] if len(sys.argv) > 1 else "both"
