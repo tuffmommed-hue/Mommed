@@ -29,26 +29,33 @@ def caps(rows, cy=1300):
             if a <= t < b: show(img, lay, CX, cy, t, a, b, 18)
     return f
 
-def comment_cta(word, t0, line, head="COMMENT"):
-    """Fake comment-field card that types the keyword, then brand + WhatsApp."""
-    w1 = box(head, 74, INK, WHITE); num = text_img([K.PHONE], 74); br = text_img(["BHP PROPERTIES"], 60, GOLD)
-    sub = fit([line], 62, WHITE, 940); fw = K.F(130)
-    card = Image.new("RGBA", (820, 220)); d = ImageDraw.Draw(card)
-    d.rounded_rectangle((0, 0, 819, 219), 60, fill=(255, 255, 255, 255), outline=GOLD + (255,), width=8)
+def message_cta(t0):
+    """End card, in time with vo_cta.mp3: Message / BHP Properties / for what you need."""
+    head = box("MESSAGE", 84, INK, WHITE); sub = fit(["for what you need"], 88, WHITE, 940)
+    wa = K.E_WA.resize((int(K.E_WA.width * .8), int(K.E_WA.height * .8)), Image.LANCZOS); num = text_img([K.PHONE], 92)
+    name = "BHP PROPERTIES"; fw = K.F(96); x0 = 480 - fw.getlength(name) / 2
+    card = Image.new("RGBA", (960, 220)); d = ImageDraw.Draw(card)
+    d.rounded_rectangle((0, 0, 959, 219), 60, fill=(255, 255, 255, 255), outline=GOLD + (255,), width=8)
     def f(img, t):
         if t < t0: return
         img.alpha_composite(K.END_BG)
-        show(img, w1, CX, 560, t, t0)
-        c = card.copy(); n = min(len(word), max(0, int((t - t0 - 0.15) / 0.09)))
-        dd = ImageDraw.Draw(c); dd.text((410, 110), word[:n], font=fw, fill=INK, anchor="mm")
-        if n == len(word):
-            z = 1 + 0.03 * math.sin((t - t0) * 7); c = c.resize((int(820 * z), int(220 * z)), Image.LANCZOS)
-        show(img, c, CX, 760, t, t0 + 0.05); show(img, sub, CX, 960, t, t0 + 0.6)
-        show(img, br, CX, 1180, t, t0 + 0.8); show(img, num, CX, 1290, t, t0 + 0.9)
+        show(img, head, CX, 520, t, t0)
+        c = card.copy(); n = min(len(name), max(0, int((t - t0 - 0.45) / 0.09)))
+        ImageDraw.Draw(c).text((x0, 110), name[:n], font=fw, fill=INK, anchor="lm")
+        if n == len(name):
+            z = 1 + 0.02 * math.sin((t - t0) * 7); c = c.resize((int(960 * z), int(220 * z)), Image.LANCZOS)
+        show(img, c, CX, 720, t, t0 + 0.05); show(img, sub, CX, 920, t, t0 + 2.2)
+        show(img, wa, CX, 1130, t, t0 + 0.9); show(img, num, CX, 1270, t, t0 + 1.0)
     return f
 
-NOTE = text_img(["Illustrative footage"], 30, WHITE, b"SemiBold")
-def build(name, out, dur, vo, shots, layers, dings, ticks, impacts, bpm, seed):
+def voice(path, cut):
+    """Keep the read up to `cut` seconds, then the shared sign-off line at the same loudness."""
+    v = load(os.path.join(A, path))[:int(cut * SR)].copy(); c = load(os.path.join(A, "vo_cta.mp3"))
+    n = int(.02 * SR); v[-n:] *= np.linspace(1, 0, n)
+    lvl = lambda x: np.sqrt(np.mean(x[np.abs(x) > .02] ** 2))
+    return np.concatenate([v, np.zeros(int(.1 * SR)), c * lvl(v) / lvl(c)])
+
+def build(name, out, dur, vo, cut, shots, layers, dings, ticks, impacts, bpm, seed):
     cuts, x = [], 0
     for s in shots: x += s[3] if s[0] == "clip" else s[2]; cuts.append(x)
     assert x >= dur, (x, dur)
@@ -59,11 +66,10 @@ def build(name, out, dur, vo, shots, layers, dings, ticks, impacts, bpm, seed):
         i = int(at * SR); s = s[:max(0, len(m) - i)]; m[i:i + len(s)] += s * g
     for a in dings: add(1174, a, 0.32, 0.5)
     for a in ticks: add(2300, a, 0.12, 0.05)
-    wav = mix_and_write(load(os.path.join(A, vo)), VO_AT, m, dur, name=f"_{name}.wav")
+    wav = mix_and_write(voice(vo, cut), VO_AT, m, dur, name=f"_{name}.wav")
     def ov(img, t):
         img.alpha_composite(K.VIG); grad(img, True, 760, 150); grad(img, False, 900, 160)
         for f in layers: f(img, t)
-        show(img, NOTE, CX, 1850, t, -1)
         cuts_flash(img, t, cuts)
     render(shots, ov, wav, dur, os.path.join(OUT, out), name)
 
@@ -84,11 +90,11 @@ def rent():
     c = caps([(1.68, 3.6, "In Dubai, the|average 1-bed"), (3.68, 6.3, "is about 62,000|a year", 1), (6.4, 7.8, "Stay 5 years..."), (7.88, 10.15, "That's 310,000", 1),
               (10.24, 11.62, "And what do|you own?"), (11.68, 13.0, "ZERO.", 1), (13.36, 14.98, "Now, same city."), (15.08, 15.88, "Same view."),
               (15.92, 17.5, "But YOUR name|on the door", 1), (17.6, 18.52, "Many new projects"), (18.56, 20.3, "let you pay|while they build", 1)])
-    build("rent", "1_How_Much_Rent_Do_You_Pay.mp4", 25.2, "vo_rent2.mp3", [
+    build("rent", "1_How_Much_Rent_Do_You_Pay.mp4", 25.2, "vo_rent2.mp3", 20.36, [
         pic(P(19797110), 1.75, z0=1.0, z1=1.14), vclip(S(7169073), 1, 2.4), pic(P(19872816), 2.3, z1=1.1), vclip(S("7647436b"), 1.5, 3.8),
         vclip(S(7533207), 1, 3.1, cx=.6), vclip(S(17452857), 2.5, 2.6), vclip(S(7646757), .8, 1.7, cx=.55),
         pic(P(17087547), 1.4, z1=1.1), pic(P(17735412), 1.45, z1=1.1), vclip(S(10964524), 1, 5)],
-        [ov, c, comment_cta("PLAN", 20.5, "I'll show you what your rent can buy")], (15.95,), [6.45 + i * .15 for i in range(20)], (0.05, 11.75, 20.5), 104, 5)
+        [ov, c, message_cta(20.5)], (15.95,), [6.45 + i * .15 for i in range(20)], (0.05, 11.75, 20.5), 104, 5)
 
 def rank():
     hook1, hook2 = box("WHO IS BUYING", 104), box("THE MOST IN DUBAI?", 80, INK, WHITE)
@@ -121,10 +127,10 @@ def rank():
     c = caps([(9.84, 11.1, "And number 1..."), (11.16, 12.9, "is WAY ahead|of everyone", 1), (12.96, 14.35, "Guess it in|the comments", 1),
               (14.44, 16.1, "So why are they|all buying here?"), (16.24, 17.4, "Apartments return"), (17.44, 18.7, "around 7% a year", 1), (18.8, 19.7, "before costs"),
               (19.72, 20.6, "And Dubai takes"), (20.64, 22.55, "zero income tax|on your rent", 1), (22.64, 23.75, "They already|moved.")], cy=1400)
-    build("rank", "2_Who_Is_Buying_Dubai.mp4", 27.4, "vo_rank.mp3", [
+    build("rank", "2_Who_Is_Buying_Dubai.mp4", 28.4, "vo_rank.mp3", 23.76, [
         vclip(S(18647269), 1, 2.55), vclip(S(14918326), 0, 10.4, cx=.5), vclip(S(14918326), 9, 1.5), vclip(S(12605297), 3, 1.75, cx=.55), vclip(S(7169073), 6, 1.8),
-        pic(P(17735412), 1.7, cx=.6, z1=1.1), pic(P(16574493), 2.95, z1=1.15), vclip(S("7647436b"), 5, 1.15), vclip(S(8396982), 11, 4)],
-        [ov, c, comment_cta("DUBAI", 23.85, "Before the next buyer does", "MESSAGE ME")], (3.6, 5.45, 7.35, 9.0), (), (0.05, 10.55, 23.85), 108, 9)
+        pic(P(17735412), 1.7, cx=.6, z1=1.1), pic(P(16574493), 2.95, z1=1.15), vclip(S("7647436b"), 5, 1.15), vclip(S(8396982), 11, 5)],
+        [ov, c, message_cta(23.85)], (3.6, 5.45, 7.35, 9.0), (), (0.05, 10.55, 23.85), 108, 9)
 
 def two():
     h0, h1 = box("WHAT DOES", 84, INK, WHITE), box("AED 2,000,000", 118); h2 = box("REALLY GET YOU?", 84, INK, WHITE)
@@ -150,9 +156,9 @@ def two():
     c = caps([(3.36, 4.4, "3 things."), (4.96, 6.85, "A home,|in your name"), (7.52, 8.2, "Rent.", 1), (8.24, 9.25, "At 7%, that's"), (9.28, 11.8, "around 140,000|a year", 1), (11.88, 12.98, "before costs"),
               (13.04, 13.94, "And 3..."), (13.96, 15.62, "the one most|people miss", 1), (15.64, 16.5, "You can apply for"), (16.56, 18.2, "a 10-year|Golden Visa", 1), (18.24, 20.1, "For you, and|your family"),
               (20.16, 21.14, "One purchase."), (21.16, 21.9, "A home."), (21.92, 22.76, "An income."), (22.8, 23.8, "A future.", 1)])
-    build("two", "3_What_2_Million_Gets_You.mp4", 28.4, "vo_2m.mp3", [
+    build("two", "3_What_2_Million_Gets_You.mp4", 28.4, "vo_2m.mp3", 23.84, [
         vclip(S(17452857), 1.5, 3.4), vclip(S(18455890), 3, 1.5), pic(P(17087547), 2.05, z1=1.12), vclip(S(7277163), 2, 2.4), pic(P(19872816), 3.7, z1=1.15), vclip(S(11630726), 5, 2.6, cx=.45),
         vclip(S(7348159), 14, 4.5), vclip(S(10614138), 1, 1.0), pic(P(17735412), .8, z1=1.08), pic(P(16574493), .85, z1=1.08), vclip(S(7348159), 36, 1.1), vclip(S(18647269), 5, 5)],
-        [ov, c, comment_cta("VISA", 23.95, "I'll send you options at this budget")], (5.18, 7.58, 16.58), (), (0.05, 14.0, 23.95), 100, 12)
+        [ov, c, message_cta(23.95)], (5.18, 7.58, 16.58), (), (0.05, 14.0, 23.95), 100, 12)
 
 if __name__ == "__main__": {"rent": rent, "rank": rank, "two": two}[sys.argv[1]]()

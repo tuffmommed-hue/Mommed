@@ -7,7 +7,8 @@ Average 1-bed: about AED 62,000 a year.
 5 years: AED 310,000.
 What you own at the end: nothing.
 
-Comment PLAN and I will message you what the same money can start for you. Payment plans vary by project.
+Message BHP Properties for what you need. Payment plans vary by project.
+WhatsApp +971 54 768 1521
 
 #DubaiRealEstate #DubaiProperty #OffPlanDubai #DubaiRent #BHPProperties
 
@@ -18,7 +19,8 @@ UK is number 2. So who is number 1? 👇
 
 Guess in the comments. I will pin the answer.
 
-Thinking of buying too? Message me "DUBAI" with your budget.
+Message BHP Properties for what you need.
+WhatsApp +971 54 768 1521
 
 #DubaiRealEstate #DubaiProperty #InvestInDubai #DubaiInvestment #BHPProperties
 
@@ -31,7 +33,8 @@ AED 2 million in Dubai gets you 3 things. Most buyers only know 2. 👇
 2. Rent income, around 7% a year before costs
 3. The option to apply for a 10-year Golden Visa
 
-Comment VISA and I will send you options at this budget. Eligibility rules apply.
+Message BHP Properties for what you need. Eligibility rules apply.
+WhatsApp +971 54 768 1521
 
 #DubaiRealEstate #GoldenVisa #DubaiProperty #UAEGoldenVisa #BHPProperties
 
