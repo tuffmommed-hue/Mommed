@@ -1,5 +1,5 @@
 """Three more 9:16 guess-the-number-1 reels. Run: python3 make_viral4.py growth|yields|million
-yields and million reuse words from the existing voice files (no new voice generation)."""
+yields and million are cut together from vo_guess.mp3 and vo_rank.mp3, same voice."""
 import make_viral3 as V
 from make_viral3 import *
 DIM = Image.new("RGBA", (W, H), (6, 8, 14, 65))
@@ -54,21 +54,23 @@ def growth():
         [r[3] for r in rows[1:]], (), (0.05, 5.6, 24.05, 31.35, 32.45), 106, 21)
 
 def yields():
-    r = "vo_rank.mp3"
-    T = [3.75, 5.95, 8.15, 10.35, 12.7]
-    v = lay([(0, r, 16.22, 19.7), (T[0], r, 2.54, 3.48), (T[1], r, 4.46, 5.32), (T[2], r, 6.34, 7.24), (T[3], r, 8.1, 8.92), (T[4], r, 9.82, 11.12), (17.3, r, 12.94, 14.38), (19.0, "vo_cta.mp3", 0, 3.28)])
+    r, g = "vo_rank.mp3", "vo_guess.mp3"
+    T = [2.6, 4.7, 6.8, 8.9, 11.0]
+    v = lay([(0, g, 0, 2.42), (T[0], r, 2.54, 3.48), (T[1], r, 4.46, 5.32), (T[2], r, 6.34, 7.24), (T[3], r, 8.1, 8.92), (T[4], r, 9.82, 11.12),
+             (T[0] + 1, g, 2.68, 3.42), (T[1] + 1, g, 3.48, 4.4), (T[2] + 1, g, 4.52, 5.5), (T[3] + 1, g, 5.62, 6.56),
+             (12.4, g, 6.68, 8.28), (14.1, g, 8.36, 9.5), (15.35, g, 9.56, 10.5), (16.45, r, 12.94, 14.38), (18.1, "vo_cta.mp3", 0, 3.28)])
     names = [("ARJAN", "6.95%"), ("AL FURJAN", "7.08%"), ("DUBAI SOUTH", "7.21%"), ("SPORTS CITY", "7.76%"), ("? ? ?", "8.93%")]
-    rows = [(str(5 - i), n, p, T[i] + 1.0 + (.3 if i == 4 else 0)) for i, (n, p) in enumerate(names)][::-1]
-    c = caps([(1.2, 2.3, "The average is|around 7%", 1), (2.5, 3.5, "before costs"), (12.7, 14.0, "And number 1..."), (14.1, 15.6, "NOT Downtown."), (15.7, 17.2, "NOT the Marina."), (17.3, 18.85, "Guess it in|the comments", 1)], cy=1400)
-    make(v, "yields", "5_Which_Area_Pays_Most_Rent.mp4", 24.0, "", [
-        vclip(S(10964524), 5, 1.8), vclip(S(10567969), .5, 1.8), vclip(S(16482584), .5, 2.3), vclip(S(7169073), 9, 2.2), vclip(S(11209727), 9, 2.2), vclip(S(6754115), 3, 2.2), vclip(S(11284796), .2, 4.7),
-        vclip(S(18637270), 8, 1.75), vclip(S(8396982), 11, 5.6)],
-        [hook(box("WHICH DUBAI AREA", 90, INK, WHITE), box("PAYS THE MOST RENT?", 78), 3.6), board("YEARLY RENT RETURN", rows, "Gross yield, apartments, Aug 2026. Source: Property Monitor", 3.6, 18.95), c, message_cta(19.08)],
-        [x[3] for x in rows[1:]], [14.2, 15.8], (0.05, 14.05, 19.08), 112, 33)
+    rows = [(str(5 - i), n, p, T[i] + 1.08 + (.4 if i == 4 else 0)) for i, (n, p) in enumerate(names)][::-1]
+    c = caps([(11.0, 12.35, "And number 1..."), (12.4, 14.05, "Almost 9% a year|before costs", 1), (14.1, 15.3, "NOT Downtown."), (15.35, 16.4, "NOT the Marina."), (16.45, 17.95, "Guess it in|the comments", 1)], cy=1400)
+    make(v, "yields", "5_Which_Area_Pays_Most_Rent.mp4", 22.8, "", [
+        vclip(S(10964524), 5, 1.3), vclip(S(10567969), .5, 1.3), vclip(S(16482584), .5, 2.1), vclip(S(7169073), 9, 2.1), vclip(S(11209727), 9, 2.1), vclip(S(6754115), 3, 2.1), vclip(S(11284796), .2, 4.5),
+        vclip(S(18637270), 8, 2.55), vclip(S(8396982), 11, 5)],
+        [hook(box("WHICH DUBAI AREA", 90, INK, WHITE), box("PAYS THE MOST RENT?", 78), 2.6), board("YEARLY RENT RETURN", rows, "Gross yield, apartments, Aug 2026. Source: Property Monitor", 2.6, 18.05), c, message_cta(18.18)],
+        [x[3] for x in rows[1:]], [], (0.05, 12.5, 18.18), 112, 33)
 
 def million():
     M2 = 62   # px per metre, every square drawn to the same scale
-    st = [(3.0, 6.0, "MONACO", 16, "172 sq ft"), (6.0, 8.7, "HONG KONG", 23, "248 sq ft"), (8.7, 11.9, "NEW YORK + LONDON", 33, "around 355 sq ft"), (14.6, 17.6, "DUBAI", 62, "667 sq ft"), (17.6, 21.0, "DUBAI IN 2020", 183, "1,970 sq ft")]
+    st = [(3.3, 6.2, "MONACO", 16, "172 sq ft"), (6.2, 8.7, "HONG KONG", 23, "248 sq ft"), (8.7, 11.9, "NEW YORK + LONDON", 33, "around 355 sq ft"), (14.6, 17.6, "DUBAI", 62, "667 sq ft"), (17.6, 21.0, "DUBAI IN 2020", 183, "1,970 sq ft")]
     def sq(m, gold):
         n = int(math.sqrt(m) * M2); im = Image.new("RGBA", (n, n)); d = ImageDraw.Draw(im)
         d.rectangle((0, 0, n - 1, n - 1), fill=(GOLD if gold else (245, 245, 245)) + (228,), outline=INK + (255,), width=8)
@@ -83,24 +85,26 @@ def million():
     up = fit(["Almost double", "New York and London"], 80, WHITE); dn = fit(["Same money.", "3x less home."], 90, WHITE)
     e1 = fit(["Which city", "would you pick?"], 120, WHITE); e2 = box("COMMENT IT", 100)
     def f(img, t):
-        if t < 3.0: show(img, h1, CX, 620, t, -1); show(img, h2, CX, 800, t, -1); show(img, h3, CX, 935, t, -1)
-        if 3.0 <= t < 21.0: show(img, src, CX, 1520, t, 3.0)
+        if t < 3.3: show(img, h1, CX, 620, t, -1); show(img, h2, CX, 800, t, -1); show(img, h3, CX, 935, t, -1)
+        if 3.3 <= t < 21.0: show(img, src, CX, 1520, t, 3.3)
         for i, (a, b, nm, s, big, ft) in enumerate(L):
             if not a <= t < b: continue
-            show(img, top, CX, 240, t, 3.0 if i < 3 else 14.6); show(img, nm, CX, 350, t, a)
+            show(img, top, CX, 240, t, 3.3 if i < 3 else 14.6); show(img, nm, CX, 350, t, a)
             k = ease((t - a) / .45); big_sq = s.width > 700; cy = 850 if big_sq else 700
             p = s.resize((max(2, int(s.width * k)),) * 2, Image.LANCZOS); img.alpha_composite(p, (int(CX - p.width / 2), int(cy - p.height / 2)))
-            if big_sq: show(img, big, CX + 60, 880, t, a + .4); show(img, ft, CX + 60, 1010, t, a + .5); show(img, dn, CX, 1390, t, a + 1.1)
+            if big_sq: show(img, big, CX + 60, 880, t, a + 1.6); show(img, ft, CX + 60, 1010, t, a + 1.7); show(img, dn, CX, 1390, t, a + 2.2)
             else:
                 show(img, big, CX, 1060, t, a + .4); show(img, ft, CX, 1190, t, a + .5)
                 if i == 3: show(img, up, CX, 1360, t, a + .9)
         if 11.9 <= t < 14.6:
             img.alpha_composite(DIM); show(img, q, CX, 520, t, 11.9); show(img, g, CX, 1180, t, 12.0); n = min(2, int((t - 11.9) / .9)); show(img, D[n], CX, 850, t, 11.9 + n * .9)
         if 21.0 <= t < 23.4: show(img, e1, CX, 700, t, 21.0); show(img, e2, CX, 960, t, 21.5)
-    v = lay([(21.45, "vo_rank.mp3", 12.94, 14.38), (23.5, "vo_cta.mp3", 0, 3.28)])
+    vg = "vo_guess.mp3"
+    v = lay([(0, vg, 10.76, 13.98), (3.35, vg, 14.2, 16.46), (6.25, vg, 16.52, 18.28), (8.75, vg, 18.3, 20.6), (11.9, vg, 20.62, 21.35), (14.62, vg, 21.56, 22.88), (16.1, vg, 23.0, 24.09),
+             (17.55, vg, 24.1, 27.55), (21.05, vg, 27.58, 28.96), (23.5, "vo_cta.mp3", 0, 3.28)])
     make(v, "million", "6_What_1_Million_Buys.mp4", 28.4, "", [
-        vclip(S(18647269), 7, 3.0), vclip(S(11957605), 1, 3.0), vclip(S(2865279), 1, 2.7), vclip(S(5834625), 1, 1.6), vclip(S(2880734), 5, 1.6), vclip(S(11284796), .2, 2.7),
+        vclip(S(18647269), 7, 3.3), vclip(S(11957605), 1, 2.9), vclip(S(2865279), 1, 2.5), vclip(S(5834625), 1, 1.6), vclip(S(2880734), 5, 1.6), vclip(S(11284796), .2, 2.7),
         vclip(S(17452857), 2, 3.0), vclip(S(8464868), 9, 3.4), vclip(S(10567969), .5, 2.5), vclip(S(10964524), 3, 6)],
-        [f, message_cta(23.58)], [3.1, 6.1, 8.8, 17.7], [11.9, 12.8, 13.7], (0.05, 14.65, 23.58), 116, 44)
+        [f, message_cta(23.58)], [3.4, 6.3, 8.8, 17.7], [11.9, 12.8, 13.7], (0.05, 14.65, 23.58), 116, 44)
 
 if __name__ == "__main__": {"growth": growth, "yields": yields, "million": million}[sys.argv[1]]()
