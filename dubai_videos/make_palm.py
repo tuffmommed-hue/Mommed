@@ -1,5 +1,5 @@
 """Palm Jumeirah story -> Palm Jebel Ali reel. Run: python3 make_palm.py
-Music + text. Put a voice at assets/vo_palmstory.mp3 and run again to add it."""
+Voice: assets/vo_palmstory.mp3."""
 import make_viral3 as V
 from make_viral3 import *
 from PIL import ImageFilter
@@ -83,12 +83,15 @@ def main():
     put(fit(["First homes planned from", "late 2026 into 2027"], 72, WHITE), 45.2, b, 1310)
     put(src("Simple graphic, not the master plan. Prices can go up or down."), a, b, 1450)
     L.append(message_cta(47.0, "to invest in Palm Jebel Ali"))
-    vo = os.path.join(A, "vo_palmstory.mp3")
-    if os.path.exists(vo): tr = load(vo)
-    else: tr = np.zeros(int(T * SR)); tr[-SR] = 1e-9
-    V.voice = lambda *_: tr
-    V.build("palm", "7_Palm_Jumeirah_Story.mp4", T, None, None, [
-        vclip(S(19444055), 1, 3.8), pic(P("sea"), 11.6, cx=.5, z0=1.0, z1=1.08), pic(P("n2003"), 2.8, cx=.5, z0=1.0, z1=1.15), pic(P("n2005"), 2.3, cx=.5, z0=1.0, z1=1.12), pic(P("n2010"), 2.5, cx=.5, z0=1.0, z1=1.06),
-        vclip(S(35548964), 8, 3.4), vclip(S(19444055), 6, 5.0, cx=.4), pic(P(33348996), 3.0, cx=.5, z0=1.12, z1=1.0), vclip(S(8396972), 6, 4.4), vclip(S("v_8243345"), 2, 1.8), pic(P("sea"), 6.4, cx=.5, z0=1.0, z1=1.05), pic(P(19407884), 4.2, cx=.5, z0=1.0, z1=1.1)],
-        L, [26.9, 27.8, 28.7, 36.6, 41.0], [6.8, 9.6], (0.05, 6.45, 24.25, 31.45, 36.6, 38.85, 47.0), 104, 77)
+    # layers are written on the OLD clock; warp them so each scene starts with its spoken line
+    OLD = [0, 3.8, 6.4, 9.3, 12.4, 15.4, 18.2, 20.5, 23.0, 26.4, 31.4, 34.4, 38.8, 40.6, 47.0, 51.0]
+    NEW = [0, 3.22, 6.2, 8.86, 12.5, 15.65, 18.65, 21.4, 24.1, 27.4, 32.05, 35.9, 39.8, 41.4, 47.9, 52.2]
+    L = [(lambda f: lambda img, t: f(img, float(np.interp(t, NEW, OLD))))(f) for f in L]
+    n = lambda xs: [float(np.interp(x, OLD, NEW)) for x in xs]; D = lambda a, b: NEW[b] - NEW[a]
+    v = load(os.path.join(A, "vo_palmstory.mp3")); c = int(40.41 * SR); v = np.concatenate([v[:c], np.zeros(int(.92 * SR)), v[c:]])   # pause after "Missed it?"
+    V.voice = lambda *_: v
+    V.build("palm", "7_Palm_Jumeirah_Story.mp4", NEW[-1], None, None, [
+        vclip(S(19444055), 1, D(0, 1)), pic(P("sea"), D(1, 5), cx=.5, z0=1.0, z1=1.08), pic(P("n2003"), D(5, 6), cx=.5, z0=1.0, z1=1.15), pic(P("n2005"), D(6, 7), cx=.5, z0=1.0, z1=1.12), pic(P("n2010"), D(7, 8), cx=.5, z0=1.0, z1=1.06),
+        vclip(S(35548964), 8, D(8, 9)), vclip(S(19444055), 6, D(9, 10), cx=.4), pic(P(33348996), D(10, 11), cx=.5, z0=1.12, z1=1.0), vclip(S(8396972), 6, D(11, 12)), vclip(S("v_8243345"), 2, D(12, 13)), pic(P("sea"), D(13, 14), cx=.5, z0=1.0, z1=1.05), pic(P(19407884), D(14, 15) + .1, cx=.5, z0=1.0, z1=1.1)],
+        L, n([26.9, 27.8, 28.7, 36.6, 41.0]), n([6.8, 9.6]), n([0.05, 6.45, 24.25, 31.45, 36.6, 38.85, 47.0]), 104, 77)
 if __name__ == "__main__": main()
