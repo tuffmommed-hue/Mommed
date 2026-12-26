@@ -54,7 +54,7 @@ def bld(img, t):
 def main():
     prep(); T = 51.0
     src = lambda s: fit([s], 32, WHITE, 1000); L = [bld]; put = lambda *a: L.append(between(*a))
-    put(box("A VILLA HERE COST", 92, INK, WHITE), 0, 3.8, 640); put(box("AED 4.65 MILLION", 108), 0, 3.8, 800); put(fit(["Guess the price today"], 84, GOLD), 1.6, 3.8, 960)
+    put(box("THIS ISLAND", 104, INK, WHITE), 0, 3.8, 230); put(box("SHOULD NOT EXIST", 88), 0, 3.8, 385)
     put(box("2001", 120, INK, GOLD), 3.8, 6.4, 330); put(fit(["There was no island.", "Only SEA."], 104, WHITE), 3.9, 6.4, 900)
     put(box("STEP 1: ROCK", 88, INK, WHITE), 6.4, 9.3, 300); put(fit(["7 million tonnes"], 116, GOLD), 6.8, 9.3, 1500); put(fit(["An 11 km wall against the waves"], 62, WHITE), 7.4, 9.3, 1610)
     put(box("STEP 2: SAND", 88, INK, WHITE), 9.3, 15.4, 300); put(fit(["94 million m³ of sand"], 104, GOLD), 9.6, 12.4, 1500); put(fit(["from the bottom of the sea"], 66, WHITE), 10.2, 12.4, 1610)
@@ -88,10 +88,12 @@ def main():
     NEW = [0, 3.22, 6.2, 8.86, 12.5, 15.65, 18.65, 21.4, 24.1, 27.4, 32.05, 35.9, 39.8, 41.4, 47.9, 52.2]
     L = [(lambda f: lambda img, t: f(img, float(np.interp(t, NEW, OLD))))(f) for f in L]
     n = lambda xs: [float(np.interp(x, OLD, NEW)) for x in xs]; D = lambda a, b: NEW[b] - NEW[a]
-    v = load(os.path.join(A, "vo_palmstory.mp3")); c = int(40.41 * SR); v = np.concatenate([v[:c], np.zeros(int(.92 * SR)), v[c:]])   # pause after "Missed it?"
+    v = load(os.path.join(A, "vo_palmstory.mp3")); h = load(os.path.join(A, "vo_palmhook.mp3"))[:int(6.12 * SR)]
+    lvl = lambda x: np.sqrt(np.mean(x[np.abs(x) > .02] ** 2)); v[:int(6.12 * SR)] = 0; v[:len(h)] = h * lvl(v) / lvl(h)   # new opening, same length
+    c = int(40.41 * SR); v = np.concatenate([v[:c], np.zeros(int(.92 * SR)), v[c:]])   # pause after "Missed it?"
     V.voice = lambda *_: v
     V.build("palm", "7_Palm_Jumeirah_Story.mp4", NEW[-1], None, None, [
-        vclip(S(19444055), 1, D(0, 1)), pic(P("sea"), D(1, 5), cx=.5, z0=1.0, z1=1.08), pic(P("n2003"), D(5, 6), cx=.5, z0=1.0, z1=1.15), pic(P("n2005"), D(6, 7), cx=.5, z0=1.0, z1=1.12), pic(P("n2010"), D(7, 8), cx=.5, z0=1.0, z1=1.06),
+        pic(P("n2010"), D(0, 1), cx=.5, z0=1.0, z1=1.14), pic(P("sea"), D(1, 5), cx=.5, z0=1.0, z1=1.08), pic(P("n2003"), D(5, 6), cx=.5, z0=1.0, z1=1.15), pic(P("n2005"), D(6, 7), cx=.5, z0=1.0, z1=1.12), pic(P("n2010"), D(7, 8), cx=.5, z0=1.0, z1=1.06),
         vclip(S(35548964), 8, D(8, 9)), vclip(S(19444055), 6, D(9, 10), cx=.4), pic(P(33348996), D(10, 11), cx=.5, z0=1.12, z1=1.0), vclip(S(8396972), 6, D(11, 12)), vclip(S("v_8243345"), 2, D(12, 13)), pic(P("sea"), D(13, 14), cx=.5, z0=1.0, z1=1.05), pic(P(19407884), D(14, 15) + .1, cx=.5, z0=1.0, z1=1.1)],
         L, n([26.9, 27.8, 28.7, 36.6, 41.0]), n([6.8, 9.6]), n([0.05, 6.45, 24.25, 31.45, 36.6, 38.85, 47.0]), 104, 77)
 if __name__ == "__main__": main()
