@@ -12,8 +12,9 @@ const PL = {
   baa: { k: .5, cam: [[0, 560, 190, 520, 0, 210, 0, 0], [1.7, 330, 130, 520, 0, 235, 0, 0]] },
   dt: { k: 1, cam: [[0, -900, 500, 1250, 0, 430, 0, 0], [3.4, -330, 330, 1150, 0, 450, 0, 0]] },
   one: { k: 1, cam: [[0, 700, 260, 1000, 0, 430, 0, 0], [2.6, 380, 200, 900, 0, 470, 0, 0]] },
+  ty: { k: 1, path: [[0, 60, 270, 2150, 0, 380, 0, 0, 0, 0], [1.8, 220, 330, 1950, 0, 385, 0, 0, 0, 0], [4.8, 700, 480, 1750, 0, 370, 0, .62, 1, 0], [12, 1500, 760, 500, 0, 380, 0, 1, .55, 0], [22, 500, 820, -1550, 0, 360, 0, 1, .2, 0], [30, -1350, 700, -650, 0, 370, 0, 1, .6, 0], [38.5, -1250, 520, 750, 0, 380, 0, .6, 1, 0], [42.6, -700, 380, 1150, 0, 420, 0, .02, .6, .1], [44.8, -350, 320, 1170, 0, 450, 0, 0, 0, 1], [51, 150, 260, 980, 0, 480, 0, 0, 0, 1]] },
 }[LOC];
-const D = await (await fetch(PL && LOC != "dt" && LOC != "one" ? `p_${LOC.replace("2", "")}.json` : "scene.json")).json(), K = PL ? PL.k : 1, BR = { palm2: 3.2, rak: 2.6, saad: 2.4, yas: 2 }[LOC] || 1;
+const D = await (await fetch(PL && !["dt", "one", "ty"].includes(LOC) ? `p_${LOC.replace("2", "")}.json` : "scene.json")).json(), K = PL ? PL.k : 1, BR = { palm2: 3.2, rak: 2.6, saad: 2.4, yas: 2 }[LOC] || 1;
 const R = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(W, H); document.body.append(R.domElement);
 R.outputColorSpace = T.LinearSRGBColorSpace; R.autoClear = false;
 const sc = new T.Scene(), cam = new T.PerspectiveCamera(48, W / H, 2, 9000), V3 = T.Vector3, C = h => new T.Color(h);
@@ -154,9 +155,13 @@ const P = [
 function camAt(t) { let s = P[0]; for (const q of P) if (t >= q[0][0]) s = q; let i = 0; while (i < s.length - 2 && t >= s[i + 1][0]) i++; const a = s[i], b = s[i + 1], p0 = s[i - 1] || a, p3 = s[i + 2] || b, h = b[0] - a[0], k = cl((t - a[0]) / h);
   return a.map((v, j) => { if (!j) return t; const m = (x, y) => (y[0] - x[0] ? (y[j] - x[j]) / (y[0] - x[0]) : 0), m0 = (p0 === a ? m(a, b) : (m(p0, a) + m(a, b)) / 2) * .7 * h, m1 = (p3 === b ? m(a, b) : (m(a, b) + m(b, p3)) / 2) * .7 * h, k2 = k * k, k3 = k2 * k; return (2 * k3 - 3 * k2 + 1) * v + (k3 - 2 * k2 + k) * m0 + (3 * k2 - 2 * k3) * b[j] + (k3 - k2) * m1; }); }
 if (PL) window.draw = t => {
-  const s = PL.cam, k = cl(t / s[1][0]), c = s[0].map((v, i) => mix(v, s[1][i], k * (1.6 - .6 * k))); U.day.value = 0; U.t.value = t; U.fog.value.setRGB(.045, .048, .098); stop.visible = bal.visible = false; U.hide.value.set(0, 0, 0);
+  let c, F = 1; U.t.value = t; U.fog.value.setRGB(.045, .048, .098);
+  if (PL.path) { const q = PL.path; let i = 0; while (i < q.length - 2 && t >= q[i + 1][0]) i++; const a = q[i], b = q[i + 1], z = q[i - 1] || a, y = q[i + 2] || b, h = b[0] - a[0], k = cl((t - a[0]) / h), k2 = k * k, k3 = k2 * k;
+    c = a.map((v, j) => { const m = (u, w) => (w[0] - u[0] ? (w[j] - u[j]) / (w[0] - u[0]) : 0); return (2 * k3 - 3 * k2 + 1) * v + (k3 - 2 * k2 + k) * m(z, b) * h + (3 * k2 - 2 * k3) * b[j] + (k3 - k2) * m(a, y) * h; });
+    const d = U.day.value = cl(c[7]); U.fog.value.lerp(new T.Color(.80, .82, .84).lerp(new T.Color(.95, .62, .36), cl(c[8])), sm(d, 0, .6)); F = cl(c[9]); }
+  else { const s = PL.cam, k = cl(t / s[1][0]); c = s[0].map((v, i) => mix(v, s[1][i], k * (1.6 - .6 * k))); U.day.value = 0; } stop.visible = bal.visible = false; U.hide.value.set(0, 0, 0);
   cam.position.set(c[1], c[2], c[3]); cam.lookAt(c[4], c[5], c[6]); cam.updateMatrixWorld(); sky.material.uniforms.inv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
-  for (const q in reds) reds[q].u.on.value = LOC == "dt" ? 1 : 0; traffic(t, 1); fire(t + 9 + s[0][1] % 7, 1); if (GP) lights(t); R.clear(); R.render(sc, cam);
+  for (const q in reds) reds[q].u.on.value = LOC == "dt" ? 1 : 0; traffic(t, 1 - U.day.value); fire(t + 9 + (PL.path ? 0 : PL.cam[0][1] % 7), F > .02 ? F : 0); if (GP) lights(t); R.clear(); R.render(sc, cam);
 }; else window.draw = t => {
   const c = camAt(t), night = 1 - cl(c[7]); U.day.value = cl(c[7]); U.t.value = t; U.fog.value.copy(C(0x0b1024)).convertLinearToSRGB().multiplyScalar(.42).lerp(new T.Color(c[7] > .8 ? 0xe0cfae : 0xe8a468).convertLinearToSRGB(), U.day.value);
   if (t < 8.45 && t > 4) U.fog.value.setRGB(.86, .78, .65).lerp(new T.Color(.87, .60, .38), sm(t, 6, 8.4)); else if (t >= 8.45 && t < 13.6) U.fog.value.setRGB(.87, .60, .38).lerp(new T.Color(.045, .048, .098), 1 - cl(c[7] / .62)); else U.fog.value.setRGB(.045, .048, .098);
