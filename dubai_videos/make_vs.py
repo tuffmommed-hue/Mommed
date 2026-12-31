@@ -16,8 +16,14 @@ def split(work):
         ps.append(subprocess.Popen(["ffmpeg", "-v", "error", "-y", *ia, *ib, "-filter_complex", f"[0:v]{fa}[a];[1:v]{fb}[b];[a][b]vstack,format=yuv420p", "-t", str(d), "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", o]))
     assert not any(p.wait() for p in ps); return outs
 
+def voice_track():
+    """Main read, then the ending from vo_getyours (same voice)."""
+    v, n = (load(os.path.join(A, f)).astype(np.float32) for f in ("vo_vs.mp3", "vo_getyours.mp3")); rms = lambda x: float(np.sqrt((x[np.abs(x) > .02] ** 2).mean())); n = n * rms(v) / rms(n); k = int(.012 * SR)
+    def cut(x, a, b): c = x[int(a * SR):int(b * SR)].copy(); c[:k] *= np.linspace(0, 1, k); c[-k:] *= np.linspace(1, 0, k); return c
+    return np.concatenate([cut(v, 0, 23.78), np.zeros(int(.06 * SR), np.float32), cut(n, 0, len(n) / SR)])
+
 def main(work):
-    T = 30.8; L = []
+    T = 31.6; L = []
     def put(lay, a, b, y, x=CX): L.append(lambda img, t: show(img, lay, x, y, t, a if a > 0 else -1) if a <= t < b else None)
     dark = Image.new("RGBA", (W, H // 2), (6, 8, 14, 170))
     def shade(y, a, b): L.append(lambda img, t: img.alpha_composite(dark, (0, y)) if a <= t < b else None)
@@ -52,12 +58,14 @@ def main(work):
             put(im, a if on else 19.7 + i * .12, 23.9 if on else a, 520 + i * 285)
     put(box("WHO WINS? COMMENT 1, 2 OR 3", 78, INK, WHITE), 22.95, 23.9, 1340)
     # ending
-    put(fit(["If you have it"], 90, WHITE), 23.9, T, 330); put(box("MESSAGE", 90, INK, WHITE), 24.7, T, 460); put(box("BHP PROPERTIES", 125, INK, GOLD), 25.1, T, 620); put(fit([K.PHONE], 90, WHITE), 25.6, T, 780)
-    put(fit(["If you don't"], 90, WHITE), 26.38, T, 1000); put(box("SEND THIS TO", 115), 27.27, T, 1130); put(box("A RICH FRIEND", 135), 27.83, T, 1300)
+    e = 23.95  # "Get yours now, across the UAE. Message BHP Properties. And send this to a rich friend."
+    put(box("GET YOURS NOW", 145, INK, GOLD), e, T, 330); put(box("ACROSS THE UAE", 120, INK, WHITE), e + 1.2, T, 500)
+    put(box("MESSAGE", 80, INK, WHITE), e + 2.8, T, 740); put(box("BHP PROPERTIES", 125, INK, GOLD), e + 3.36, T, 885); put(fit([K.PHONE], 90, WHITE), e + 3.9, T, 1040)
+    put(box("SEND THIS TO", 105), e + 5.28, T, 1240); put(box("A RICH FRIEND", 130), e + 5.92, T, 1400)
     put(fit(["Example prices from 2026 listings"], 32, WHITE, 960), 15.8, 23.9, 1540); put(fit(["Example prices from 2026 listings"], 30, WHITE, 960), 5.1, 15.0, 1660)
-    v = load(os.path.join(A, "vo_vs.mp3")); V.voice = lambda *_: v; V.grad = lambda *_: None
+    v = voice_track(); V.voice = lambda *_: v; V.grad = lambda *_: None
     a, b, c = split(work)
-    V.build("vs", "20_10_Million_Dubai_vs_Abu_Dhabi.mp4", T, None, None, [vclip(a, 0, 5.1), vclip(b, 0, 4.4), vclip(c, 0, 5.5), pic(P(10484113), 4.55, cx=.62, z0=1.0, z1=1.12), vclip(S(10964524), 1, 12)],
-            L, [7.0, 8.7, 11.65, 13.4, 18.75], [21.4, 22.05, 22.95], (.05, 5.1, 9.5, 15.0, 18.75, 19.55, 27.27), 120, 88)
+    V.build("vs", "20_10_Million_Dubai_vs_Abu_Dhabi.mp4", T, None, None, [vclip(a, 0, 5.1), vclip(b, 0, 4.4), vclip(c, 0, 5.5), pic(P(10484113), 4.55, cx=.62, z0=1.0, z1=1.12), vclip(S(10964524), 0, 12.3)],
+            L, [7.0, 8.7, 11.65, 13.4, 18.75], [21.4, 22.05, 22.95], (.05, 5.1, 9.5, 15.0, 18.75, 19.55, 23.9), 120, 88)
 
 if __name__ == "__main__": main(sys.argv[1])

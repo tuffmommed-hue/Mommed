@@ -13,8 +13,8 @@ Then Ras Al Khaimah: 2 homes by the sea.
 
 Who wins? Comment 1 for Dubai, 2 for Abu Dhabi, 3 for RAK.
 
-If you have the budget, message BHP Properties: +971 54 768 1521
-If you don't, send this to a rich friend 😄
+Get yours now, across the UAE. Message BHP Properties: +971 54 768 1521
+And send this to a rich friend 😄
 
 Example prices from listings. Availability changes.
 
