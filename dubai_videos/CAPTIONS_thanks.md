@@ -6,7 +6,7 @@ It has been a tough year. But we had good people with us.
 
 Thank you to our President, His Highness Sheikh Mohamed bin Zayed, and to the Rulers of the Emirates.
 
-Thank you to the developers: Emaar, Dubai Holding, Nakheel, Meraas, Damac, Danube, Ohana, Modon and Aldar. With your support, this market kept going.
+Thank you to the developers: Emaar, Dubai Holding, Nakheel, Meraas, Damac, Danube, Ohana, Modon, Binghatti and Aldar. With your support, this market kept going.
 
 And to every client who bought a home with us, thank you for your trust. We will be here to serve you next year.
 
