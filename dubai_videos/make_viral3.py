@@ -29,9 +29,9 @@ def caps(rows, cy=1300):
             if a <= t < b: show(img, lay, CX, cy, t, a, b, 18)
     return f
 
-def message_cta(t0, tail="for what you need"):
+def message_cta(t0, tail="for what you need", sub=2.2):
     """End card, in time with vo_cta.mp3: Message / BHP Properties / for what you need."""
-    head = box("MESSAGE", 84, INK, WHITE); sub = fit([tail], 88, WHITE, 940)
+    sub_at = sub; head = box("MESSAGE", 84, INK, WHITE); sub = fit([tail], 88, WHITE, 940)
     wa = K.E_WA.resize((int(K.E_WA.width * .8), int(K.E_WA.height * .8)), Image.LANCZOS); num = text_img([K.PHONE], 92)
     name = "BHP PROPERTIES"; fw = K.F(96); x0 = 480 - fw.getlength(name) / 2
     card = Image.new("RGBA", (960, 220)); d = ImageDraw.Draw(card)
@@ -44,7 +44,7 @@ def message_cta(t0, tail="for what you need"):
         ImageDraw.Draw(c).text((x0, 110), name[:n], font=fw, fill=INK, anchor="lm")
         if n == len(name):
             z = 1 + 0.02 * math.sin((t - t0) * 7); c = c.resize((int(960 * z), int(220 * z)), Image.LANCZOS)
-        show(img, c, CX, 720, t, t0 + 0.05); show(img, sub, CX, 920, t, t0 + 2.2)
+        show(img, c, CX, 720, t, t0 + 0.05); show(img, sub, CX, 920, t, t0 + sub_at)
         show(img, wa, CX, 1130, t, t0 + 0.9); show(img, num, CX, 1270, t, t0 + 1.0)
     return f
 
