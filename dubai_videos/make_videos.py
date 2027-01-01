@@ -138,7 +138,7 @@ def music(dur, bpm, cuts=(), impacts=(), end_drop=None, seed=1):
 
 def mix_and_write(vo, vo_at, mus, dur, amb=None, amb_g=0.0, name="_a.wav"):
     n = int(dur * SR); voice = np.zeros(n); i = int(vo_at * SR); voice[i:i + len(vo)] = vo[:n - i]
-    env = np.convolve(np.abs(voice), np.ones(2205) / 2205, "same"); duck = 1 - 0.5 * np.clip(env / (env.max() * 0.25), 0, 1)
+    env = np.convolve(np.abs(voice), np.ones(2205) / 2205, "same"); duck = 1 - 0.5 * np.clip(env / max(1e-9, env.max() * 0.25), 0, 1)
     mus = mus * duck
     if amb is not None:
         a = np.resize(amb, n) * amb_g; mus = mus + a * np.minimum(1, (dur - np.arange(n) / SR) / 1.0)
